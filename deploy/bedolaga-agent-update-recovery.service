@@ -1,0 +1,16 @@
+[Unit]
+Description=Resume interrupted Bedolaga Agent self-update
+After=network-online.target
+Before=bedolaga-agent.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/bin/python3 -B /opt/bedolaga-agent/recover-updates.py
+UMask=0077
+TimeoutStartSec=45min
+
+[Install]
+WantedBy=multi-user.target

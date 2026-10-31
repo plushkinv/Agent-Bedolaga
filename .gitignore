@@ -1,0 +1,56 @@
+# Internal development material never enters the public product repository.
+/docs/
+/tests/
+/results.md
+/AGENTS.md
+/CLAUDE.md
+/.agents/
+/.claude/
+/.codex/
+/publishing/
+/pytest.ini
+/.dockerignore
+/KNOWLEDGE_VERSION
+
+# Installation secrets and local overrides.
+.env
+.env.*
+!.env.example
+config.py
+/secrets/
+*.key
+*.pem
+
+# Installation state and generated files.
+/data/
+/runtime/
+/logs/
+/backup/
+/backups/
+/tmp/
+/user_files/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Development environments, caches and editor state.
+venv/
+env/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+.coverage
+htmlcov/
+node_modules/
+.vscode/
+.idea/

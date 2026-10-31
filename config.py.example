@@ -1,0 +1,18 @@
+# Telegram credentials for the independent service bot (get a token from BotFather).
+BOT_TOKEN = ""
+ADMIN_IDS = [123456789]
+
+# A Bot API base URL, or an ordered list of mirrors. No implicit fallback is added.
+TELEGRAM_API_URL = "https://api.telegram.org"
+# TELEGRAM_API_URL = ["https://telegram-proxy.example.com", "https://api.telegram.org"]
+
+# Agent source repository; updates use main and require explicit installation.
+GITHUB_REPO_URL = "https://github.com/plushkinv/Agent-Bedolaga.git"
+
+# Optional installation settings. Existing values survive updates.
+UPLOAD_RETENTION_DAYS = 7
+PROBE_TIMEOUT = 3
+OUTPUT_BYTES = 32768
+
+# Update time/notifications, target selection and connections are stored in the DB.
+# Hub keys and adapter credentials use the separate local secret store.

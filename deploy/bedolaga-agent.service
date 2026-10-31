@@ -1,0 +1,20 @@
+[Unit]
+Description=Bedolaga Agent Telegram satellite
+After=network-online.target bedolaga-agent-update-recovery.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/opt/bedolaga-agent/current
+ExecStart=/opt/bedolaga-agent/current/venv/bin/python -B -m bedolaga_agent --config /etc/bedolaga-agent/config.py serve
+Environment=PYTHONUNBUFFERED=1
+UMask=0077
+KillMode=control-group
+TimeoutStopSec=45
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

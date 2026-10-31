@@ -1,0 +1,14 @@
+[Unit]
+Description=Bedolaga Agent update %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/bin/python3 -B /var/lib/bedolaga-agent/updates/%i/runner.py /var/lib/bedolaga-agent/updates/%i/job.json
+UMask=0077
+TimeoutStartSec=45min
+Restart=on-abnormal
+RestartSec=5
