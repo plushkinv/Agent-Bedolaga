@@ -161,7 +161,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Словарь скидок по длительности подписки. Ключ — количество месяцев, значение — скидка в процентах. Например: {1: 10, 6: 20}."
         },
         "name": {
           "type": "string"
@@ -218,7 +219,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Словарь скидок по длительности подписки. Ключ — количество месяцев, значение — скидка в процентах. Например: {1: 10, 6: 20}."
         },
         "name": {
           "anyOf": [
@@ -514,10 +516,12 @@
           "type": "string"
         },
         "start_parameter": {
+          "description": "Start parameter для deep-link (уникальный)",
           "maxLength": 64,
           "type": "string"
         },
         "bonus_type": {
+          "description": "Тип бонуса кампании: balance (баланс), subscription (пробная подписка), none (без награды), tariff (тариф)",
           "enum": [
             "balance",
             "subscription",
@@ -583,7 +587,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "ID тарифа для выдачи"
         },
         "tariff_duration_days": {
           "anyOf": [
@@ -595,7 +600,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Длительность тарифа в днях"
         },
         "is_active": {
           "default": true,
@@ -639,6 +645,7 @@
         "bonus_type": {
           "anyOf": [
             {
+              "description": "Тип бонуса кампании: balance (баланс), subscription (пробная подписка), none (без награды), tariff (тариф)",
               "enum": [
                 "balance",
                 "subscription",
@@ -758,6 +765,7 @@
       "properties": {
         "language": {
           "default": "ru",
+          "description": "Язык создаваемой страницы",
           "maxLength": 10,
           "minLength": 2,
           "type": "string"
@@ -780,7 +788,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Порядок отображения (если не указан — будет рассчитан автоматически)"
         },
         "is_active": {
           "anyOf": [
@@ -791,7 +800,8 @@
               "type": "null"
             }
           ],
-          "default": true
+          "default": true,
+          "description": "Начальный статус активности страницы"
         }
       },
       "required": [
@@ -858,11 +868,13 @@
       "properties": {
         "language": {
           "default": "ru",
+          "description": "Язык, для которого выполняется обновление",
           "maxLength": 10,
           "minLength": 2,
           "type": "string"
         },
         "content": {
+          "description": "Новое содержимое страницы",
           "type": "string"
         },
         "is_enabled": {
@@ -874,7 +886,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Если указано — обновить статус публикации"
         }
       },
       "required": [
@@ -887,6 +900,7 @@
       "properties": {
         "language": {
           "default": "ru",
+          "description": "Язык, для которого обновляются правила",
           "maxLength": 10,
           "minLength": 2,
           "type": "string"
@@ -1100,7 +1114,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Требуется активная подписка"
             },
             "subscription_is_active": {
               "anyOf": [
@@ -1111,7 +1126,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Подписка должна быть активна (не приостановлена)"
             },
             "has_traffic_limit": {
               "anyOf": [
@@ -1122,7 +1138,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Подписка с лимитом трафика"
             },
             "is_admin": {
               "anyOf": [
@@ -1133,7 +1150,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Пользователь - админ"
             },
             "is_moderator": {
               "anyOf": [
@@ -1144,7 +1162,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Пользователь - модератор"
             },
             "referral_enabled": {
               "anyOf": [
@@ -1155,7 +1174,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Реферальная программа включена"
             },
             "contests_visible": {
               "anyOf": [
@@ -1166,7 +1186,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Конкурсы видимы"
             },
             "support_enabled": {
               "anyOf": [
@@ -1177,7 +1198,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Поддержка включена"
             },
             "language_selection_enabled": {
               "anyOf": [
@@ -1188,7 +1210,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Выбор языка включен"
             },
             "happ_enabled": {
               "anyOf": [
@@ -1199,7 +1222,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Кнопка Happ включена"
             },
             "simple_subscription_enabled": {
               "anyOf": [
@@ -1210,7 +1234,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Простая подписка включена"
             },
             "show_trial": {
               "anyOf": [
@@ -1221,7 +1246,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Показать пробный период"
             },
             "show_buy": {
               "anyOf": [
@@ -1232,7 +1258,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Показать кнопку покупки"
             },
             "has_saved_cart": {
               "anyOf": [
@@ -1243,7 +1270,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Есть сохраненная корзина"
             },
             "traffic_topup_enabled": {
               "anyOf": [
@@ -1254,7 +1282,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Докупка трафика включена"
             },
             "min_balance_kopeks": {
               "anyOf": [
@@ -1266,7 +1295,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Минимальный баланс в копейках"
             },
             "max_balance_kopeks": {
               "anyOf": [
@@ -1278,7 +1308,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Максимальный баланс в копейках"
             },
             "min_registration_days": {
               "anyOf": [
@@ -1290,7 +1321,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Минимум дней с регистрации"
             },
             "max_registration_days": {
               "anyOf": [
@@ -1302,7 +1334,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Максимум дней с регистрации"
             },
             "min_referrals": {
               "anyOf": [
@@ -1314,7 +1347,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Минимальное количество рефералов"
             },
             "has_referrals": {
               "anyOf": [
@@ -1325,7 +1359,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Есть рефералы"
             },
             "promo_group_ids": {
               "anyOf": [
@@ -1339,7 +1374,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Список ID промо-групп (пользователь должен быть в одной из них)"
             },
             "exclude_promo_group_ids": {
               "anyOf": [
@@ -1353,7 +1389,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Исключить пользователей из этих промо-групп"
             },
             "has_subscription_days_left": {
               "anyOf": [
@@ -1365,7 +1402,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Минимум дней до окончания подписки"
             },
             "max_subscription_days_left": {
               "anyOf": [
@@ -1377,7 +1415,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Максимум дней до окончания подписки"
             },
             "is_trial_user": {
               "anyOf": [
@@ -1388,7 +1427,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Пользователь на пробном периоде"
             },
             "has_autopay": {
               "anyOf": [
@@ -1399,7 +1439,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Автоплатёж включён"
             }
           },
           "type": "object",
@@ -1435,7 +1476,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Новые локализованные тексты"
         },
         "icon": {
           "anyOf": [
@@ -1447,7 +1489,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Эмодзи/иконка кнопки"
         },
         "enabled": {
           "anyOf": [
@@ -1458,7 +1501,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Включить/выключить"
         },
         "visibility": {
           "anyOf": [
@@ -1469,7 +1513,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Новая видимость"
         },
         "conditions": {
           "anyOf": [
@@ -1480,7 +1525,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Новые условия показа"
         },
         "action": {
           "anyOf": [
@@ -1491,7 +1537,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Новый action (callback_data или URL)"
         },
         "dynamic_text": {
           "anyOf": [
@@ -1502,7 +1549,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Текст содержит плейсхолдеры"
         },
         "open_mode": {
           "anyOf": [
@@ -1513,7 +1561,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Режим открытия: callback или direct"
         },
         "webapp_url": {
           "anyOf": [
@@ -1524,7 +1573,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "URL для Mini App при open_mode=direct"
         },
         "description": {
           "anyOf": [
@@ -1536,7 +1586,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Описание кнопки"
         },
         "sort_order": {
           "anyOf": [
@@ -1547,7 +1598,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Порядок сортировки"
         },
         "icon_custom_emoji_id": {
           "anyOf": [
@@ -1559,7 +1611,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "ID кастомного Telegram emoji (Bot API 9.4+)"
         }
       },
       "type": "object",
@@ -1578,7 +1631,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Требуется активная подписка"
             },
             "subscription_is_active": {
               "anyOf": [
@@ -1589,7 +1643,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Подписка должна быть активна (не приостановлена)"
             },
             "has_traffic_limit": {
               "anyOf": [
@@ -1600,7 +1655,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Подписка с лимитом трафика"
             },
             "is_admin": {
               "anyOf": [
@@ -1611,7 +1667,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Пользователь - админ"
             },
             "is_moderator": {
               "anyOf": [
@@ -1622,7 +1679,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Пользователь - модератор"
             },
             "referral_enabled": {
               "anyOf": [
@@ -1633,7 +1691,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Реферальная программа включена"
             },
             "contests_visible": {
               "anyOf": [
@@ -1644,7 +1703,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Конкурсы видимы"
             },
             "support_enabled": {
               "anyOf": [
@@ -1655,7 +1715,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Поддержка включена"
             },
             "language_selection_enabled": {
               "anyOf": [
@@ -1666,7 +1727,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Выбор языка включен"
             },
             "happ_enabled": {
               "anyOf": [
@@ -1677,7 +1739,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Кнопка Happ включена"
             },
             "simple_subscription_enabled": {
               "anyOf": [
@@ -1688,7 +1751,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Простая подписка включена"
             },
             "show_trial": {
               "anyOf": [
@@ -1699,7 +1763,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Показать пробный период"
             },
             "show_buy": {
               "anyOf": [
@@ -1710,7 +1775,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Показать кнопку покупки"
             },
             "has_saved_cart": {
               "anyOf": [
@@ -1721,7 +1787,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Есть сохраненная корзина"
             },
             "traffic_topup_enabled": {
               "anyOf": [
@@ -1732,7 +1799,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Докупка трафика включена"
             },
             "min_balance_kopeks": {
               "anyOf": [
@@ -1744,7 +1812,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Минимальный баланс в копейках"
             },
             "max_balance_kopeks": {
               "anyOf": [
@@ -1756,7 +1825,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Максимальный баланс в копейках"
             },
             "min_registration_days": {
               "anyOf": [
@@ -1768,7 +1838,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Минимум дней с регистрации"
             },
             "max_registration_days": {
               "anyOf": [
@@ -1780,7 +1851,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Максимум дней с регистрации"
             },
             "min_referrals": {
               "anyOf": [
@@ -1792,7 +1864,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Минимальное количество рефералов"
             },
             "has_referrals": {
               "anyOf": [
@@ -1803,7 +1876,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Есть рефералы"
             },
             "promo_group_ids": {
               "anyOf": [
@@ -1817,7 +1891,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Список ID промо-групп (пользователь должен быть в одной из них)"
             },
             "exclude_promo_group_ids": {
               "anyOf": [
@@ -1831,7 +1906,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Исключить пользователей из этих промо-групп"
             },
             "has_subscription_days_left": {
               "anyOf": [
@@ -1843,7 +1919,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Минимум дней до окончания подписки"
             },
             "max_subscription_days_left": {
               "anyOf": [
@@ -1855,7 +1932,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Максимум дней до окончания подписки"
             },
             "is_trial_user": {
               "anyOf": [
@@ -1866,7 +1944,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Пользователь на пробном периоде"
             },
             "has_autopay": {
               "anyOf": [
@@ -1877,7 +1956,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Автоплатёж включён"
             }
           },
           "type": "object",
@@ -1904,17 +1984,20 @@
       },
       "properties": {
         "id": {
+          "description": "ID кнопки (уникальный)",
           "maxLength": 50,
           "minLength": 1,
           "type": "string"
         },
         "type": {
-          "$ref": "#/$defs/ButtonType"
+          "$ref": "#/$defs/ButtonType",
+          "description": "Тип кнопки (url, mini_app или callback)"
         },
         "text": {
           "additionalProperties": {
             "type": "string"
           },
+          "description": "Локализованные тексты",
           "type": "object"
         },
         "icon": {
@@ -1927,15 +2010,18 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Эмодзи/иконка кнопки"
         },
         "action": {
+          "description": "URL или callback_data",
           "minLength": 1,
           "type": "string"
         },
         "visibility": {
           "$ref": "#/$defs/ButtonVisibility",
-          "default": "all"
+          "default": "all",
+          "description": "Видимость"
         },
         "conditions": {
           "anyOf": [
@@ -1946,10 +2032,12 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Условия показа"
         },
         "dynamic_text": {
           "default": false,
+          "description": "Текст содержит плейсхолдеры",
           "type": "boolean"
         },
         "row_id": {
@@ -1961,7 +2049,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "ID строки для добавления кнопки"
         },
         "description": {
           "anyOf": [
@@ -1973,7 +2062,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Описание кнопки для админ-панели"
         },
         "icon_custom_emoji_id": {
           "anyOf": [
@@ -1985,7 +2075,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "ID кастомного Telegram emoji (Bot API 9.4+)"
         }
       },
       "required": [
@@ -2010,7 +2101,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Требуется активная подписка"
             },
             "subscription_is_active": {
               "anyOf": [
@@ -2021,7 +2113,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Подписка должна быть активна (не приостановлена)"
             },
             "has_traffic_limit": {
               "anyOf": [
@@ -2032,7 +2125,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Подписка с лимитом трафика"
             },
             "is_admin": {
               "anyOf": [
@@ -2043,7 +2137,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Пользователь - админ"
             },
             "is_moderator": {
               "anyOf": [
@@ -2054,7 +2149,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Пользователь - модератор"
             },
             "referral_enabled": {
               "anyOf": [
@@ -2065,7 +2161,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Реферальная программа включена"
             },
             "contests_visible": {
               "anyOf": [
@@ -2076,7 +2173,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Конкурсы видимы"
             },
             "support_enabled": {
               "anyOf": [
@@ -2087,7 +2185,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Поддержка включена"
             },
             "language_selection_enabled": {
               "anyOf": [
@@ -2098,7 +2197,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Выбор языка включен"
             },
             "happ_enabled": {
               "anyOf": [
@@ -2109,7 +2209,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Кнопка Happ включена"
             },
             "simple_subscription_enabled": {
               "anyOf": [
@@ -2120,7 +2221,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Простая подписка включена"
             },
             "show_trial": {
               "anyOf": [
@@ -2131,7 +2233,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Показать пробный период"
             },
             "show_buy": {
               "anyOf": [
@@ -2142,7 +2245,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Показать кнопку покупки"
             },
             "has_saved_cart": {
               "anyOf": [
@@ -2153,7 +2257,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Есть сохраненная корзина"
             },
             "traffic_topup_enabled": {
               "anyOf": [
@@ -2164,7 +2269,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Докупка трафика включена"
             },
             "min_balance_kopeks": {
               "anyOf": [
@@ -2176,7 +2282,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Минимальный баланс в копейках"
             },
             "max_balance_kopeks": {
               "anyOf": [
@@ -2188,7 +2295,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Максимальный баланс в копейках"
             },
             "min_registration_days": {
               "anyOf": [
@@ -2200,7 +2308,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Минимум дней с регистрации"
             },
             "max_registration_days": {
               "anyOf": [
@@ -2212,7 +2321,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Максимум дней с регистрации"
             },
             "min_referrals": {
               "anyOf": [
@@ -2224,7 +2334,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Минимальное количество рефералов"
             },
             "has_referrals": {
               "anyOf": [
@@ -2235,7 +2346,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Есть рефералы"
             },
             "promo_group_ids": {
               "anyOf": [
@@ -2249,7 +2361,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Список ID промо-групп (пользователь должен быть в одной из них)"
             },
             "exclude_promo_group_ids": {
               "anyOf": [
@@ -2263,7 +2376,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Исключить пользователей из этих промо-групп"
             },
             "has_subscription_days_left": {
               "anyOf": [
@@ -2275,7 +2389,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Минимум дней до окончания подписки"
             },
             "max_subscription_days_left": {
               "anyOf": [
@@ -2287,7 +2402,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Максимум дней до окончания подписки"
             },
             "is_trial_user": {
               "anyOf": [
@@ -2298,7 +2414,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Пользователь на пробном периоде"
             },
             "has_autopay": {
               "anyOf": [
@@ -2309,7 +2426,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Автоплатёж включён"
             }
           },
           "type": "object",
@@ -2318,11 +2436,13 @@
       },
       "properties": {
         "id": {
+          "description": "ID новой строки",
           "maxLength": 50,
           "minLength": 1,
           "type": "string"
         },
         "buttons": {
+          "description": "Список ID кнопок",
           "items": {
             "type": "string"
           },
@@ -2337,10 +2457,12 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Условия показа"
         },
         "max_per_row": {
           "default": 2,
+          "description": "Макс. кнопок в строке",
           "maximum": 4,
           "minimum": 1,
           "type": "integer"
@@ -2355,7 +2477,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Позиция вставки (по умолчанию - в конец)"
         }
       },
       "required": [
@@ -2368,6 +2491,7 @@
     "RowsReorderRequest": {
       "properties": {
         "ordered_ids": {
+          "description": "Список ID строк в новом порядке",
           "items": {
             "type": "string"
           },
@@ -2394,7 +2518,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Требуется активная подписка"
             },
             "subscription_is_active": {
               "anyOf": [
@@ -2405,7 +2530,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Подписка должна быть активна (не приостановлена)"
             },
             "has_traffic_limit": {
               "anyOf": [
@@ -2416,7 +2542,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Подписка с лимитом трафика"
             },
             "is_admin": {
               "anyOf": [
@@ -2427,7 +2554,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Пользователь - админ"
             },
             "is_moderator": {
               "anyOf": [
@@ -2438,7 +2566,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Пользователь - модератор"
             },
             "referral_enabled": {
               "anyOf": [
@@ -2449,7 +2578,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Реферальная программа включена"
             },
             "contests_visible": {
               "anyOf": [
@@ -2460,7 +2590,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Конкурсы видимы"
             },
             "support_enabled": {
               "anyOf": [
@@ -2471,7 +2602,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Поддержка включена"
             },
             "language_selection_enabled": {
               "anyOf": [
@@ -2482,7 +2614,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Выбор языка включен"
             },
             "happ_enabled": {
               "anyOf": [
@@ -2493,7 +2626,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Кнопка Happ включена"
             },
             "simple_subscription_enabled": {
               "anyOf": [
@@ -2504,7 +2638,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Простая подписка включена"
             },
             "show_trial": {
               "anyOf": [
@@ -2515,7 +2650,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Показать пробный период"
             },
             "show_buy": {
               "anyOf": [
@@ -2526,7 +2662,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Показать кнопку покупки"
             },
             "has_saved_cart": {
               "anyOf": [
@@ -2537,7 +2674,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Есть сохраненная корзина"
             },
             "traffic_topup_enabled": {
               "anyOf": [
@@ -2548,7 +2686,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Докупка трафика включена"
             },
             "min_balance_kopeks": {
               "anyOf": [
@@ -2560,7 +2699,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Минимальный баланс в копейках"
             },
             "max_balance_kopeks": {
               "anyOf": [
@@ -2572,7 +2712,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Максимальный баланс в копейках"
             },
             "min_registration_days": {
               "anyOf": [
@@ -2584,7 +2725,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Минимум дней с регистрации"
             },
             "max_registration_days": {
               "anyOf": [
@@ -2596,7 +2738,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Максимум дней с регистрации"
             },
             "min_referrals": {
               "anyOf": [
@@ -2608,7 +2751,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Минимальное количество рефералов"
             },
             "has_referrals": {
               "anyOf": [
@@ -2619,7 +2763,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Есть рефералы"
             },
             "promo_group_ids": {
               "anyOf": [
@@ -2633,7 +2778,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Список ID промо-групп (пользователь должен быть в одной из них)"
             },
             "exclude_promo_group_ids": {
               "anyOf": [
@@ -2647,7 +2793,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Исключить пользователей из этих промо-групп"
             },
             "has_subscription_days_left": {
               "anyOf": [
@@ -2659,7 +2806,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Минимум дней до окончания подписки"
             },
             "max_subscription_days_left": {
               "anyOf": [
@@ -2671,7 +2819,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Максимум дней до окончания подписки"
             },
             "is_trial_user": {
               "anyOf": [
@@ -2682,7 +2831,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Пользователь на пробном периоде"
             },
             "has_autopay": {
               "anyOf": [
@@ -2693,7 +2843,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Автоплатёж включён"
             }
           },
           "type": "object",
@@ -2727,7 +2878,8 @@
         "MenuButtonConfig": {
           "properties": {
             "type": {
-              "$ref": "#/$defs/ButtonType"
+              "$ref": "#/$defs/ButtonType",
+              "description": "Тип кнопки"
             },
             "builtin_id": {
               "anyOf": [
@@ -2738,12 +2890,14 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "ID встроенной кнопки (для type=builtin)"
             },
             "text": {
               "additionalProperties": {
                 "type": "string"
               },
+              "description": "Локализованные тексты кнопки: {lang_code: text}",
               "type": "object"
             },
             "icon": {
@@ -2756,18 +2910,22 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Эмодзи/иконка кнопки (отдельно от текста)"
             },
             "action": {
+              "description": "callback_data или URL в зависимости от типа",
               "type": "string"
             },
             "enabled": {
               "default": true,
+              "description": "Кнопка активна",
               "type": "boolean"
             },
             "visibility": {
               "$ref": "#/$defs/ButtonVisibility",
-              "default": "all"
+              "default": "all",
+              "description": "Видимость кнопки"
             },
             "conditions": {
               "anyOf": [
@@ -2778,15 +2936,18 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Дополнительные условия показа"
             },
             "dynamic_text": {
               "default": false,
+              "description": "Текст содержит плейсхолдеры ({balance}, {username} и т.д.)",
               "type": "boolean"
             },
             "open_mode": {
               "$ref": "#/$defs/ButtonOpenMode",
-              "default": "callback"
+              "default": "callback",
+              "description": "Режим открытия: callback (через бота) или direct (сразу Mini App)"
             },
             "webapp_url": {
               "anyOf": [
@@ -2797,7 +2958,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "URL для Mini App при open_mode=direct"
             },
             "description": {
               "anyOf": [
@@ -2809,7 +2971,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Описание кнопки для админ-панели"
             },
             "sort_order": {
               "anyOf": [
@@ -2820,7 +2983,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Порядок сортировки (для отображения в админке)"
             },
             "icon_custom_emoji_id": {
               "anyOf": [
@@ -2832,7 +2996,8 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "ID кастомного Telegram emoji (Bot API 9.4+)"
             }
           },
           "required": [
@@ -2846,11 +3011,13 @@
         "MenuRowConfig": {
           "properties": {
             "id": {
+              "description": "Уникальный ID строки",
               "maxLength": 50,
               "minLength": 1,
               "type": "string"
             },
             "buttons": {
+              "description": "Список ID кнопок в строке",
               "items": {
                 "type": "string"
               },
@@ -2865,10 +3032,12 @@
                   "type": "null"
                 }
               ],
-              "default": null
+              "default": null,
+              "description": "Условия показа всей строки"
             },
             "max_per_row": {
               "default": 2,
+              "description": "Максимум кнопок в строке",
               "maximum": 4,
               "minimum": 1,
               "type": "integer"
@@ -2895,7 +3064,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Новая конфигурация строк"
         },
         "buttons": {
           "anyOf": [
@@ -2909,7 +3079,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Новая конфигурация кнопок"
         }
       },
       "type": "object",
@@ -3044,10 +3215,12 @@
         "PeriodPrice": {
           "properties": {
             "days": {
+              "description": "Period in days",
               "minimum": 1,
               "type": "integer"
             },
             "price_kopeks": {
+              "description": "Price in kopeks",
               "minimum": 0,
               "type": "integer"
             },
@@ -3074,6 +3247,7 @@
           "properties": {
             "traffic_limit_gb": {
               "default": 0,
+              "description": "0 = use default tariff limit",
               "minimum": 0,
               "type": "integer"
             }
@@ -3128,6 +3302,7 @@
         },
         "traffic_limit_gb": {
           "default": 0,
+          "description": "0 = unlimited",
           "minimum": 0,
           "type": "integer"
         },
@@ -3182,9 +3357,11 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Period marked as the best value, 0 = none"
         },
         "allowed_squads": {
+          "description": "Server UUIDs",
           "items": {
             "type": "string"
           },
@@ -3194,6 +3371,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/ServerTrafficLimit"
           },
+          "description": "Per-server traffic limits",
           "type": "object"
         },
         "promo_group_ids": {
@@ -3324,10 +3502,12 @@
         "PeriodPrice": {
           "properties": {
             "days": {
+              "description": "Period in days",
               "minimum": 1,
               "type": "integer"
             },
             "price_kopeks": {
+              "description": "Price in kopeks",
               "minimum": 0,
               "type": "integer"
             },
@@ -3354,6 +3534,7 @@
           "properties": {
             "traffic_limit_gb": {
               "default": 0,
+              "description": "0 = use default tariff limit",
               "minimum": 0,
               "type": "integer"
             }
@@ -3998,7 +4179,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Null to reset to default"
         },
         "sub_options": {
           "anyOf": [
@@ -4126,7 +4308,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Null to reset to default"
         },
         "reset_display_name": {
           "default": false,

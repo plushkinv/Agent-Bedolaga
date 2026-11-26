@@ -75,7 +75,7 @@ async def plan(api, args):
     params = args["params"]
     if args["operation"] == "resource.delete":
         if params:
-            raise AdapterFailure("invalid_arguments")
+            raise AdapterFailure("invalid_arguments", guidance="Logo deletion requires an empty params object and target.object_id=current.")
         after = state()
     else:
         if set(params) != {"path"} or not isinstance(params["path"], str):
@@ -91,7 +91,7 @@ async def plan(api, args):
         except FileNotFoundError:
             raise AdapterFailure("local_file_missing_upload_again") from None
         if mime not in TYPES or not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= LIMIT:
-            raise AdapterFailure("invalid_logo_file_or_size")
+            raise AdapterFailure("invalid_logo_file_or_size", guidance=f"Logo source must be a nonempty regular file of type {', '.join(TYPES)} and at most {LIMIT} bytes.")
         def contents():
             with path.open("rb") as stream:
                 return stream.read(LIMIT + 1)
@@ -100,6 +100,6 @@ async def plan(api, args):
         except FileNotFoundError:
             raise AdapterFailure("local_file_missing_upload_again") from None
         if not 0 < len(content) <= LIMIT:
-            raise AdapterFailure("invalid_logo_file_or_size")
+            raise AdapterFailure("invalid_logo_file_or_size", guidance=f"Logo content must be nonempty and at most {LIMIT} bytes. Inspect the current local file size.")
         after = state(content, mime)
     return prepared(api, await read(api), after)

@@ -1,6 +1,8 @@
 """Bounded operational metadata and synchronized local diagnostic files."""
 from __future__ import annotations
 
+from bedolaga_agent.localization import text as tr
+
 import json
 import logging
 import os
@@ -20,10 +22,12 @@ if TYPE_CHECKING:
 
 LOG_BYTES = 1024 * 1024
 LOG_PARTS = 3
+SQL_METADATA_LIMIT = 32
 FIELDS = {"request_id", "call_id", "tool", "mode", "topic", "outcome", "failure_kind",
           "duration", "exit_code", "timed_out", "status", "endpoint", "method", "attempt",
           "ambiguous", "reason", "changed_rows", "removed", "failed", "files", "bytes",
-          "phase", "job_id", "sha", "count", "operation", "section"}
+          "phase", "job_id", "sha", "count", "operation", "section",
+          "sql_actions", "sql_tables", "audit_truncated"}
 logger = logging.getLogger(__name__)
 
 
@@ -36,6 +40,9 @@ def event(log: logging.Logger, action: str, *, level=logging.INFO, exc: BaseExce
     """Only call with operational metadata, never payloads/arguments/output."""
     metadata = {key: value if isinstance(value, (int, float, bool)) or value is None else token(value)
                 for key, value in fields.items() if key in FIELDS}
+    for key in ("sql_actions", "sql_tables"):
+        if key in fields and isinstance(fields[key], (list, tuple)):
+            metadata[key] = [token(value) for value in fields[key][:SQL_METADATA_LIMIT]]
     log.log(level, action, extra={"agent_event": {"event": token(action), **metadata}},
             exc_info=(type(exc), exc, exc.__traceback__) if exc else None)
 
@@ -98,7 +105,7 @@ class LogFiles:
     def start(self) -> None:
         private_dir(self.directory)
         if is_link(self.directory.lstat()):
-            raise ValueError("Каталог логов агента не должен быть ссылкой.")
+            raise ValueError(tr('diagnostics.start.1'))
         logging.getLogger().addHandler(self.handler)
 
     def close(self) -> None:
@@ -126,12 +133,12 @@ class LogFiles:
             if not self.path.exists():
                 return None
             if is_link(self.directory.lstat()) or is_link(self.path.lstat()):
-                raise ValueError("Файл логов агента не должен быть ссылкой.")
+                raise ValueError(tr('diagnostics.snapshot.1'))
             # Current part only; never concatenate rotated files or truncate silently.
             with self.path.open("rb") as stream:
                 content = stream.read(10 * 1024 * 1024 + 1)
             if len(content) > 10 * 1024 * 1024:
-                raise ValueError("Текущая часть лога превышает 10 МиБ. Проверьте работу ротации.")
+                raise ValueError(tr('diagnostics.snapshot.2'))
             if errors:
                 content = b"".join(line for line in content.splitlines(keepends=True)
                                    if re.match(rb"^\[[^\]]+\] \[(WARNING|ERROR|CRITICAL)\] ", line))
@@ -139,10 +146,10 @@ class LogFiles:
                 return None
             private_dir(self.config.temporary_dir.absolute())
             if is_link(self.config.temporary_dir.absolute().lstat()):
-                raise ValueError("Временная папка агента не должна быть ссылкой.")
+                raise ValueError(tr('diagnostics.snapshot.3'))
             private_dir(self.exports)
             if is_link(self.exports.lstat()):
-                raise ValueError("Папка выгрузок логов не должна быть ссылкой.")
+                raise ValueError(tr('diagnostics.snapshot.4'))
             path = self.exports / (uuid.uuid4().hex + ".log")
             atomic_write(path, content)
             return Upload(path, "errors.log" if errors else "bot.log", expires_at=expires_at(path, self.config.upload_retention_days))

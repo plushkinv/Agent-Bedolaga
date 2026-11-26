@@ -1,6 +1,8 @@
 """Agent update discovery/admission; managed Bedolaga is outside this module."""
 from __future__ import annotations
 
+from bedolaga_agent.localization import text as tr
+
 import asyncio
 import json
 import logging
@@ -27,12 +29,12 @@ class Updates:
 
     async def check(self) -> list[dict]:
         if await self.store.get("update_pending"):
-            raise ValueError("Обновление уже выполняется.")
+            raise ValueError(tr('updates.check.1'))
         try:
             guard = FileLock(self.config.state_dir / "update.lock", blocking=False)
             guard.__enter__()
         except OSError:
-            raise ValueError("Обновление уже выполняется.") from None
+            raise ValueError(tr('updates.check.1')) from None
         try:
             return await self._check_locked()
         finally:
@@ -41,23 +43,23 @@ class Updates:
     async def _check_locked(self) -> list[dict]:
         repository = self.config.code_dir / "repository"
         if not repository.is_dir():
-            raise ValueError("Обновление доступно после установки агента через install.sh.")
+            raise ValueError(tr('updates._check_locked.1'))
         origin = await run(["git", "-C", str(repository), "remote", "get-url", "origin"], timeout=10)
         if origin.code:
-            raise ValueError("Не удалось прочитать источник обновления.")
+            raise ValueError(tr('updates._check_locked.2'))
         if origin.output.strip() != self.config.github_repo_url:
             changed = await run(["git", "-C", str(repository), "remote", "set-url", "origin", self.config.github_repo_url], timeout=10)
             if changed.code:
-                raise ValueError("Не удалось изменить источник обновления.")
+                raise ValueError(tr('updates._check_locked.3'))
         fetch = await run(["git", "-C", str(repository), "fetch", "--prune", "origin", "main"], timeout=60)
         if fetch.code:
-            raise ValueError("Не удалось получить список обновлений.")
+            raise ValueError(tr('updates._check_locked.4'))
         current = await run(["git", "-C", str(self.config.code_dir / "current"), "rev-parse", "HEAD"], timeout=10)
         if current.code:
-            raise ValueError("Не удалось определить установленный коммит.")
+            raise ValueError(tr('updates._check_locked.5'))
         history = await run(["git", "-C", str(repository), "log", "--format=%H%x09%s", current.output.strip() + "..origin/main"], timeout=10)
         if history.code or history.truncated:
-            raise ValueError("Не удалось проверить историю обновлений.")
+            raise ValueError(tr('updates._check_locked.6'))
         targets = []
         for line in history.output.splitlines():
             sha, _, subject = line.partition("\t")
@@ -74,7 +76,7 @@ class Updates:
                 guard = FileLock(self.config.state_dir / "admission.lock", blocking=False)
                 guard.__enter__()
             except OSError:
-                raise ValueError("Идёт передача обращения. Повторите установку после её завершения.") from None
+                raise ValueError(tr('updates.prepare.1')) from None
             try:
                 return await self._prepare(sha, beta_confirmed=beta_confirmed)
             finally:
@@ -83,27 +85,27 @@ class Updates:
     async def _prepare(self, sha: str, *, beta_confirmed: bool) -> Path:
             if self.requests:
                 if self.requests.submitting or self.requests.updating or self.requests.executors.running:
-                    raise ValueError("Сначала дождитесь завершения всех обращений.")
+                    raise ValueError(tr('updates._prepare.1'))
                 self.requests.updating = True
             try:
                 if await self.store.active() or await self.store.get("update_pending") or await self.store.prefix("uncertain:"):
-                    raise ValueError("Сначала дождитесь завершения всех обращений.")
+                    raise ValueError(tr('updates._prepare.1'))
                 targets = await self.store.get("update_targets", [])
                 selected = next((t for t in targets if t["sha"] == sha), None)
                 if not selected or (selected["beta"] and not beta_confirmed):
-                    raise ValueError("Выберите проверенную версию; бета требует явного выбора.")
+                    raise ValueError(tr('updates._prepare.3'))
                 if selected.get("repository") != self.config.github_repo_url:
-                    raise ValueError("Источник обновления изменился. Повторите проверку обновлений.")
+                    raise ValueError(tr('updates._prepare.4'))
                 try:
                     update_guard = FileLock(self.config.state_dir / "update.lock", blocking=False)
                     update_guard.__enter__()
                 except OSError:
-                    raise ValueError("Идёт обслуживание файлов обновления. Повторите установку после его завершения.") from None
+                    raise ValueError(tr('updates._prepare.5')) from None
                 try:
                     code = self.config.code_dir
                     previous = (code / "current").resolve()
                     if not previous.is_relative_to((code / "releases").resolve()):
-                        raise ValueError("Нестандартная установка: указатель текущей версии не распознан.")
+                        raise ValueError(tr('updates._prepare.6'))
                     job_id = uuid.uuid4().hex
                     directory = self.config.state_dir / "updates" / job_id
                     private_dir(directory)
@@ -119,7 +121,7 @@ class Updates:
                 result = await run(["systemctl", "start", "--no-block", f"bedolaga-agent-updater@{job_id}.service"], timeout=10)
                 if result.code:
                     await self.store.set("update_pending", None)
-                    raise ValueError("Не удалось запустить отдельный процесс обновления.")
+                    raise ValueError(tr('updates._prepare.7'))
                 event(logger, "update_started", job_id=job_id, sha=sha)
                 return directory / "job.json"
             except BaseException:
@@ -157,13 +159,13 @@ class Updates:
                     job = self._receipt(path)
                     if job.get("notified") or job.get("phase") not in {"complete", "rolled_back", "not_started", "recovery_failed"}:
                         continue
-                    labels = {"complete": "Агент обновлён", "rolled_back": "Обновление не удалось; восстановлена предыдущая версия агента",
-                              "not_started": "Обновление не выполнено; прежняя версия агента сохранена",
-                              "recovery_failed": "Автоматическое восстановление агента не завершено. Требуется локальная диагностика"}
+                    labels = {"complete": tr('updates.receipts.1'), "rolled_back": tr('updates.receipts.2'),
+                              "not_started": tr('updates.receipts.3'),
+                              "recovery_failed": tr('updates.receipts.4')}
                     event(logger, "update_finished", level=logging.INFO if job["phase"] == "complete" else logging.ERROR,
                           job_id=job.get("id"), sha=job["sha"], phase=job["phase"])
                     for chat in self.config.admin_ids:
-                        await send(chat, labels[job["phase"]] + ". Коммит: " + job["sha"])
+                        await send(chat, labels[job["phase"]] + tr('updates.receipts.5') + job["sha"])
                     self._receipt(path, acknowledge=job["phase"])
                     completed = True
                     if self.requests and job["phase"] != "recovery_failed":

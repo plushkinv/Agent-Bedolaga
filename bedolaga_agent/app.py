@@ -1,6 +1,8 @@
 """Single-process lifecycle; readiness depends only on the agent's own state."""
 from __future__ import annotations
 
+from bedolaga_agent.localization import text as tr, set_language
+
 import asyncio
 import html
 import json
@@ -69,7 +71,7 @@ async def serve(config_path: Path) -> None:
     os.umask(0o077)
     config, config_path = load_configuration(config_path)
     if not config.admin_ids:
-        raise ValueError("Задайте Telegram ID администратора через configure.")
+        raise ValueError(tr('app.serve.1'))
     private_dir(config.state_dir)
     with FileLock(config.state_dir / "service.lock", blocking=False):
         logs = LogFiles(config)
@@ -90,11 +92,12 @@ async def serve(config_path: Path) -> None:
 async def run_service(config_path: Path, config: Config, logs: LogFiles) -> None:
     secrets = SecretStore(config.secrets_file)
     bot = Bot(config.telegram_token(), session=TelegramSession(config.telegram_api_url))
-    store = Store(config.database)
+    store = Store(config.database, initial_language=config.installation_language)
     tasks = []
     ui = requests = None
     try:
         await store.open()
+        set_language(store.installation_language)
         await store.initialize_update_settings(config.update_check_time, config.update_notifications)
         async with aiohttp.ClientSession() as session:
             discovery = Discovery(config)

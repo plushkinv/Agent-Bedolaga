@@ -1,6 +1,8 @@
 """Bedolaga inspect/apply executors sharing the existing durable tool journal."""
 from __future__ import annotations
 
+from bedolaga_agent.localization import text as tr
+
 import asyncio
 import hashlib
 import json
@@ -9,11 +11,13 @@ import uuid
 from datetime import datetime, timezone
 
 from bedolaga_agent import adapter_resources as resources
+from bedolaga_agent import adapter_readonly as readonly
 from bedolaga_agent.adapter_api import API, AdapterFailure, segment
-from bedolaga_agent.adapter_model import Plan, Step, error, outcome, subset
+from bedolaga_agent.adapter_model import Plan, Step, error, explain, outcome, subset
 from bedolaga_agent.adapter_profiles import LANGUAGE_SECTIONS, PROFILES
 from bedolaga_agent.adapter_validation import SCHEMAS, secret_key, setting_value
 from bedolaga_agent.customization_contract import APPLY, INSPECT, TARGETS, validate
+from bedolaga_agent.tool_diagnostics import ArgumentFailure, values_shape
 
 
 def redacted(value, key=""):
@@ -37,6 +41,7 @@ class Customization:
         self.menu_bridge_factory = MenuBridge
 
     async def execute(self, name: str, args: dict, request: dict, checkpoint) -> dict:
+        phase = "before_write"
         try:
             validate(name, args)
             target = request["binding"].get("target")
@@ -56,11 +61,16 @@ class Customization:
             # It does not queue user admission or lock universal tools.
             async with self.locks.setdefault(target["id"], asyncio.Lock()):
                 plan = await self.plan(api, args)
+                phase = "write"
                 return await self.apply(api, args, plan, request, checkpoint)
+        except ArgumentFailure as exc:
+            return outcome(error("invalid_arguments", detail=str(exc), phase=phase))
         except ValueError:
-            return outcome(error("invalid_arguments"))
+            return outcome(error("invalid_arguments", phase=phase,
+                                 detail="A value could not be interpreted, but no specific argument rule was established. Inspect the addressed operation, current state and service diagnostics before a new change."))
         except AdapterFailure as exc:
-            return outcome(error(exc.code, status="unsupported" if exc.code.startswith("unsupported") else "error"))
+            return outcome(error(exc.code, status="unsupported" if exc.code.startswith("unsupported") else "error",
+                                 detail=exc.guidance, phase="write" if exc.uncertain else phase))
 
     async def settings(self, api: API) -> list[dict]:
         data = await api.json("/settings")
@@ -81,11 +91,11 @@ class Customization:
             result.update(current=item["current"], original=item.get("original"))
         return result
 
-    def page(self, items: list, args: dict) -> dict:
+    def page(self, items: list, args: dict, *, overhead_bytes: int = 256) -> dict:
         query = args.get("query", "").casefold()
         selected = [i for i in items if query in json.dumps(i, ensure_ascii=False).casefold()]
         start, limit = args.get("cursor", 0), args.get("limit", 20)
-        page, used = [], 256
+        page, used = [], overhead_bytes
         for item in selected[start:start + limit]:
             size = len(json.dumps(item, ensure_ascii=False).encode())
             if used + size > self.config.output_bytes:
@@ -95,7 +105,11 @@ class Customization:
             page.append(item)
             used += size
         end = start + len(page)
-        return {"items": page, "total": len(selected), "cursor": start, "next_cursor": end if end < len(selected) else None}
+        data = {"items": page, "total": len(selected), "cursor": start, "next_cursor": end if end < len(selected) else None}
+        if query and not selected:
+            data["warnings"] = ["query matches the entire string as a case-insensitive literal substring. "
+                "Try a shorter query or an addressed section from the catalog."]
+        return data
 
     async def inspect(self, api, args):
         scope, section = args["scope"], args.get("section")
@@ -116,6 +130,8 @@ class Customization:
                 return {"setting": self.setting_public(item), "source": "web:/settings"}
             return {**self.page([self.setting_public(i) for i in selected], args), "source": "web:/settings"}
         if scope == "operation":
+            if section in readonly.RESOURCES:
+                raise AdapterFailure("unsupported_operation")
             if args["key"] not in TARGETS:
                 raise AdapterFailure("unsupported_operation")
             data = {"operation": args["key"], "target_fields": sorted(TARGETS[args["key"]]),
@@ -142,6 +158,7 @@ class Customization:
                         "availability": "inspect_addressed_resource", "warnings": list(p.notes)} for name, p in PROFILES.items()]
             from bedolaga_agent.adapter_special import catalog
             entries.extend(catalog())
+            entries.extend(readonly.catalog())
             try:
                 definitions = await self.settings(api)
                 categories = sorted({i.get("category", {}).get("key", "unknown") for i in definitions})
@@ -155,6 +172,8 @@ class Customization:
             from bedolaga_agent.adapter_special import diagnostics
             return self.page(await diagnostics(api, section), args)
         if scope == "resources":
+            if section in readonly.RESOURCES:
+                return await readonly.inspect(self, api, args)
             if section.partition(":")[0] in PROFILES:
                 if "object_id" in args:
                     return {"resource": redacted(await resources.read(api, section, args["object_id"]))}
@@ -165,6 +184,8 @@ class Customization:
 
     async def plan(self, api, args) -> Plan:
         operation, target, params = args["operation"], args["target"], args["params"]
+        if target["section"] in readonly.RESOURCES:
+            raise AdapterFailure("unsupported_operation")
         if operation.startswith("settings."):
             return await self.settings_plan(api, operation, target["section"], params)
         if operation.startswith("resource.") and target["section"].partition(":")[0] in PROFILES:
@@ -176,12 +197,17 @@ class Customization:
         resetting = operation == "settings.reset"
         key = "keys" if resetting else "values"
         if set(params) != {key} or not isinstance(params[key], list if resetting else dict):
-            raise AdapterFailure("invalid_arguments")
+            hint = ("settings.reset requires only params.keys, a list of distinct setting names."
+                    if resetting else values_shape(params).replace("This operation", "settings.patch"))
+            raise AdapterFailure("invalid_arguments", guidance=hint)
         requested = params[key]
         if resetting and (any(not isinstance(k, str) for k in requested) or len(set(requested)) != len(requested)):
-            raise AdapterFailure("invalid_arguments")
+            raise AdapterFailure("invalid_arguments", guidance="params.keys must contain distinct strings. Use exact setting keys from scope=settings.")
         definitions = {i["key"]: i for i in await self.settings(api)}
-        plan = Plan(source="web:/settings", warnings=["Database overrides may be shadowed by process/.env/Compose values; read-back observes only the responding process."],
+        plan = Plan(source="web:/settings", warnings=[
+                    "Database overrides may be shadowed by process/.env/Compose values; read-back observes only the responding process.",
+                    "check_source_precedence and verify_behavior are checks, not restart requirements. "
+                    "Establish the actual consumer's activation needs; read-back alone does not verify behavior."],
                     activation=[{"kind": "check_source_precedence"}, {"kind": "verify_behavior", "state": "not_tested"}])
         for name in requested:
             item = definitions.get(name)
@@ -200,7 +226,7 @@ class Customization:
                     value = self.secrets.get(value["secret_ref"])
                 except (ValueError, KeyError):
                     raise AdapterFailure("secret_ref_unavailable") from None
-                plan.notices.append("Прежний секрет «" + name + "» недоступен для восстановления через API. После записи проверяется только доступный API признак; работоспособность подключения требует отдельной проверки.")
+                plan.notices.append(tr('customization.settings_plan.1') + name + tr('customization.settings_plan.2'))
             if not resetting:
                 setting_value(item, value)
             path = "/settings/" + segment(name)
@@ -235,11 +261,11 @@ class Customization:
             return outcome(data)
         if plan.notices:
             if self.notify is None:
-                return outcome(error("prechange_notice_unavailable", warnings=plan.notices))
+                return outcome(error("prechange_notice_unavailable", warnings=plan.notices, phase="before_write"))
             try:
                 await self.notify(request, "\n".join(plan.notices))
             except Exception:
-                return outcome(error("prechange_notice_delivery_failed", warnings=plan.notices))
+                return outcome(error("prechange_notice_delivery_failed", warnings=plan.notices, phase="before_write"))
         snapshot_id = uuid.uuid4().hex
         snapshot = {"id": snapshot_id, "created": time.time(), "request_id": request["id"], "target_id": api.target["id"],
                     "endpoint_hash": hashlib.sha256(api.connection.get("base", "").encode()).hexdigest(),
@@ -250,7 +276,9 @@ class Customization:
         for step in steps:
             # Preserve known consequences in the existing tool row before a possible effect.
             pending = {**data, "status": "unknown_outcome", "changed": None, "persisted": None,
-                       "uncertain_step": step.key, "error": {"code": "interrupted_operation"}}
+                       "uncertain_step": step.key, "error": {"code": "interrupted_operation"},
+                       "warnings": list(data["warnings"])}
+            explain(pending, "interrupted_operation", phase="write")
             await checkpoint(outcome(pending, runtime=True))
             try:
                 actual = await step.read()
@@ -258,6 +286,7 @@ class Customization:
                     raise AdapterFailure("source_conflict")
             except AdapterFailure as exc:
                 data.update(status="partial" if data["completed"] else "error", error={"code": exc.code})
+                explain(data, exc.code, exc.guidance, phase="write" if data["completed"] else "before_write")
                 break
             try:
                 receipt = await step.write()
@@ -265,11 +294,15 @@ class Customization:
                 data.update(status="unknown_outcome" if exc.uncertain else "partial" if data["completed"] else "error",
                             changed=None if exc.uncertain else bool(data["completed"]), persisted=None if exc.uncertain else bool(data["completed"]),
                             error={"code": exc.code}, uncertain_step=step.key if exc.uncertain else None)
+                explain(data, exc.code, exc.guidance, phase="write")
                 break
             data["changed"], data["persisted"] = True, True
             data["completed"].append({"key": step.key, "receipt": receipt, "persisted": True, "verification": "pending"})
             data["remaining"].remove(step.key)
-            await checkpoint(outcome({**data, "status": "unknown_outcome", "error": {"code": "verification_interrupted"}}, runtime=True))
+            pending = {**data, "status": "unknown_outcome", "error": {"code": "verification_interrupted"},
+                       "warnings": list(data["warnings"])}
+            explain(pending, "verification_interrupted", phase="verify")
+            await checkpoint(outcome(pending, runtime=True))
             try:
                 actual = await step.read()
                 confirmed = subset(actual, step.after)
@@ -280,9 +313,11 @@ class Customization:
                     data["completed"][-1]["read_back"] = {"omitted_bytes": len(encoded), "sha256": hashlib.sha256(encoded).hexdigest()}
                 if not confirmed:
                     data.update(status="partial", error={"code": "verification_mismatch"})
+                    explain(data, "verification_mismatch", phase="verify")
                     break
             except AdapterFailure as exc:
                 data.update(status="partial", error={"code": "verification_unavailable:" + exc.code})
+                explain(data, "verification_unavailable:" + exc.code, exc.guidance, phase="verify")
                 break
         data["verification"] = {"state": "confirmed" if data["status"] == "ok" else "incomplete", "level": "stored_or_reported_process_only", "behavior": "not_tested"}
         snapshot["unresolved"] = data["status"] not in {"ok", "error"}

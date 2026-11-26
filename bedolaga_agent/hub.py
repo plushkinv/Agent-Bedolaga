@@ -1,6 +1,8 @@
 """Outbound-only Satellite v1 transport with conservative POST recovery."""
 from __future__ import annotations
 
+from bedolaga_agent.localization import text as tr
+
 import asyncio
 import json
 import logging
@@ -64,15 +66,15 @@ class HubClient:
                     if status >= 400:
                         event(logger, "hub_http_error", level=logging.WARNING, endpoint=endpoint, method=method, status=status)
                     if status == 401:
-                        raise HubError("authentication", "Hub отклонил API-ключ. Замените ключ в настройках.")
+                        raise HubError("authentication", tr('hub.request.1'))
                     if status == 426:
-                        raise HubError("incompatible", "Hub не поддерживает версию протокола агента.")
+                        raise HubError("incompatible", tr('hub.request.2'))
                     if status in {408, 429} or status >= 500:
-                        raise HubError("unavailable", "Hub временно недоступен. Возможно обслуживание или обновление.", ambiguous=not readonly)
+                        raise HubError("unavailable", tr('hub.request.3'), ambiguous=not readonly)
                     if 300 <= status < 400:
-                        raise HubError("redirect", "Hub вернул перенаправление; ключ на другой адрес не отправлен.", ambiguous=not readonly)
+                        raise HubError("redirect", tr('hub.request.4'), ambiguous=not readonly)
                     if status >= 400:
-                        raise HubError("rejected_http", f"Hub отклонил запрос (HTTP {status}).")
+                        raise HubError("rejected_http", tr('hub.request.5', status=status))
                     if status == 204:
                         self.preferred = index
                         return None
@@ -92,15 +94,15 @@ class HubClient:
                             data["viewer_url"] = urlunsplit((replacement.scheme, replacement.netloc, viewer.path, viewer.query, viewer.fragment))
                     return data
             except aiohttp.ClientConnectorError:
-                error = HubError("unavailable", "Не удалось подключиться к Hub.")
+                error = HubError("unavailable", tr('hub.request.6'))
             except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, UnicodeDecodeError):
-                error = HubError("unavailable", "Ответ Hub не получен или повреждён.", ambiguous=not readonly)
+                error = HubError("unavailable", tr('hub.request.7'), ambiguous=not readonly)
             except HubError as exc:
                 if exc.kind != "unavailable":
                     raise
                 error = exc
             except FileNotFoundError:
-                raise HubError("file", "Локальный файл больше недоступен. Отправьте его повторно; временные файлы удаляются по сроку хранения.") from None
+                raise HubError("file", tr('hub.request.8')) from None
             finally:
                 for handle in handles:
                     handle.close()
@@ -114,7 +116,7 @@ class HubClient:
     async def discover(self) -> dict:
         data = await self.request("GET", "capabilities")
         if not data:
-            raise HubError("incompatible", "Hub не вернул описание возможностей.")
+            raise HubError("incompatible", tr('hub.discover.1'))
         return data
 
     async def negotiate(self, binding: HubBinding | None, mode: str) -> tuple[dict, list[str]]:
@@ -123,23 +125,23 @@ class HubClient:
         if data.get("status", "available") == "maintenance":
             raise HubError("maintenance", self.business_text(data))
         if data.get("satellite_type") != binding.satellite_type or selected.skill not in data.get("allowed_skill_ids", []):
-            raise HubError("incompatible", "Тип сателлита или режим не разрешён этим Hub.")
+            raise HubError("incompatible", tr('hub.negotiate.1'))
         capabilities = data.get("capabilities", [])
         if not isinstance(capabilities, list) or not {"knowledge_version_v1", "runtime_context_v1"}.issubset(capabilities):
-            raise HubError("incompatible", "Hub не поддерживает необходимые контракты БЗ и runtime-контекста.")
+            raise HubError("incompatible", tr('hub.negotiate.2'))
         return data, sorted(self.local_capabilities.intersection(capabilities))
 
     @staticmethod
     def business_text(data: dict) -> str:
         value = data.get("response_text")
         if not isinstance(value, str) or not value.strip():
-            raise HubError("malformed", "Hub вернул некорректный ответ.")
+            raise HubError("malformed", tr('hub.business_text.1'))
         return value
 
     @staticmethod
     def check_identity(data: dict, binding: HubBinding, mode: str) -> None:
         if not isinstance(data, dict) or data.get("satellite_type") != binding.satellite_type or data.get("skill_id") != binding.modes[mode].skill:
-            raise HubError("incompatible", "Ответ Hub не соответствует выбранному режиму.")
+            raise HubError("incompatible", tr('hub.check_identity.1'))
 
     async def submit(self, body: dict, uploads: list[Upload] | None = None) -> dict:
         if not uploads:
@@ -147,11 +149,11 @@ class HubClient:
         try:
             oversized = len(uploads) > 10 or any(f.path.stat().st_size > 10 * 1024 * 1024 for f in uploads)
         except FileNotFoundError:
-            raise HubError("file", "Локальный файл больше недоступен. Отправьте его повторно; временные файлы удаляются по сроку хранения.") from None
+            raise HubError("file", tr('hub.request.8')) from None
         if oversized:
-            raise HubError("file", "Допускается до 10 файлов, каждый до 10 МиБ.")
+            raise HubError("file", tr('hub.submit.2'))
         if len(uploads) > 1 and any(f.audio_kind == "voice" for f in uploads):
-            raise HubError("incompatible", "Совмещённая отправка голоса и альбома требует отдельного согласования Hub.")
+            raise HubError("incompatible", tr('hub.submit.3'))
 
         def form_factory() -> tuple[aiohttp.FormData, list]:
             form = aiohttp.FormData()

@@ -1,6 +1,8 @@
 """Observed Bedolaga v5.1.1 auth contracts, with installation-specific diagnosis."""
 from __future__ import annotations
 
+from bedolaga_agent.localization import text as tr
+
 import asyncio
 import json
 import time
@@ -19,11 +21,14 @@ class ConnectionFailure(RuntimeError):
         self.state = state
         super().__init__(state)
 
+    def user_message(self) -> str:
+        return tr("connection." + self.state)
+
 
 def validate_endpoint(url: str) -> str:
     parsed = urlsplit(url)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
-        raise ValueError("Endpoint must be an HTTP(S) URL without credentials, query or fragment")
+        raise ValueError(tr("connection.endpoint"))
     return url.rstrip("/")
 
 
@@ -73,7 +78,7 @@ class Connections:
     async def login(self, target_id: str, email: str, password: str) -> None:
         connection = await self.store.get("connection:" + target_id)
         if not connection:
-            raise ValueError("Сначала задайте адрес API выбранной установки.")
+            raise ValueError(tr('connections.login.1'))
         data = await self._request(connection["base"], "/cabinet/auth/email/login", body={"email": email, "password": password})
         await self._save_tokens(target_id, connection, data)
 

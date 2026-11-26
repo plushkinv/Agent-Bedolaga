@@ -27,6 +27,7 @@ class Runtime:
                 "docker_available": bool(shutil.which("docker")), "systemd_available": bool(shutil.which("systemctl"))},
             "observed_at": datetime.now(timezone.utc).isoformat()}
         context["agent"] = await release_info(self.config)
+        context["installation_language"] = self.store.installation_language
         context["agent"].update(working_directory=str(Path.cwd()), code_directory=str(Path(__file__).resolve().parent.parent),
                                 path_source="local_agent_process")
         chosen_root = Path(target["root"]) if target and target.get("root") else None

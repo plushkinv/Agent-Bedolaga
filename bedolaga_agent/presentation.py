@@ -1,6 +1,8 @@
 """One HTML/rich delivery adapter for controls, progress and final responses."""
 from __future__ import annotations
 
+from bedolaga_agent.localization import text as tr
+
 import html
 import re
 from html.parser import HTMLParser
@@ -52,7 +54,7 @@ def html_chunks(value: str, limit: int = 3500) -> list[str]:
             size += width
     if parts:
         chunks.append("".join(parts))
-    return chunks or ["(пустой ответ)"]
+    return chunks or [tr('presentation.html_chunks.1')]
 
 
 class View:
@@ -71,7 +73,7 @@ class View:
                 if "parse" not in str(exc).lower() and "entity" not in str(exc).lower():
                     raise
                 plain = "".join(PlainText(chunk).parts)
-                sent = await self.bot.send_message(chat, plain or "(пустой ответ)", parse_mode=None, reply_markup=markup)
+                sent = await self.bot.send_message(chat, plain or tr('presentation.html_chunks.1'), parse_mode=None, reply_markup=markup)
         return sent
 
     async def card(self, chat: int, card: int | None, content: str, *, markup=None) -> int:
@@ -88,11 +90,11 @@ class View:
 
     async def render(self, request: dict, event: dict) -> None:
         final = event["event"] == "final"
-        rows = [] if final else [[("Ну чё там?", "status"), ("Отмена", "cancel")]]
+        rows = [] if final else [[(tr('presentation.render.1'), "status"), (tr('presentation.render.2'), "cancel")]]
         markup = buttons(rows)
         viewer = event.get("viewer_url")
         if isinstance(viewer, str) and urlsplit(viewer).scheme in {"http", "https"}:
-            markup.inline_keyboard.append([InlineKeyboardButton(text="Открыть полный ответ", url=viewer)])
+            markup.inline_keyboard.append([InlineKeyboardButton(text=tr('presentation.render.3'), url=viewer)])
         current = await self.store.request(request["id"])
         card = current["card"] if current else request.get("card")
         if final and "rich_messages_v1" in request["binding"]["capabilities"] and event.get("rich_markdown"):
@@ -107,11 +109,11 @@ class View:
             except (TelegramBadRequest, TypeError, AttributeError) as exc:
                 if isinstance(exc, TelegramBadRequest) and "message is not modified" in str(exc).lower():
                     return
-        content = event.get("content") or "Состояние обновлено."
+        content = event.get("content") or tr('presentation.render.4')
         if event["event"] == "local_error":
             content = html.escape(content)
             if event.get("ambiguous"):
-                content += "\nРезультат отправки неизвестен. Автоматического повтора не будет; используйте /status."
+                content += tr('presentation.render.5')
         chunks = html_chunks(content)
         # Chunk card identities survive a restart; editing an existing final is idempotent.
         cards_key = "cards:" + request["id"]

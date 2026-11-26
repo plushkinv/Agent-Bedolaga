@@ -5,6 +5,8 @@ Canonical owner: YaAdmin/docs/satellite_protocol.md, Bedolaga tools v1.
 """
 from __future__ import annotations
 
+from bedolaga_agent.tool_diagnostics import ArgumentFailure, closed_fields
+
 INSPECT = "satellite_customization_inspect"
 APPLY = "satellite_customization_apply"
 TOOLS = frozenset({INSPECT, APPLY})
@@ -22,17 +24,17 @@ TARGETS = {
 
 def closed(value: object, allowed: set[str], required: set[str], path: str) -> None:
     if not isinstance(value, dict) or not required.issubset(value) or value.keys() - allowed:
-        raise ValueError(f"invalid_arguments: {path} has missing, unknown or incompatible fields")
+        raise ArgumentFailure(closed_fields(value, allowed, required, path))
 
 
 def text(value: object, path: str) -> None:
     if not isinstance(value, str) or not value:
-        raise ValueError(f"invalid_arguments: {path} must be a nonempty string")
+        raise ArgumentFailure(f"{path} must be a nonempty string. Use the exact address from inspection.")
 
 
 def validate_inspect(args: dict) -> None:
     if not isinstance(args, dict) or not isinstance(args.get("scope"), str):
-        raise ValueError("invalid_arguments: scope is required")
+        raise ArgumentFailure("scope is required and must be a string. Choose overview, catalog, diagnostics, settings, resources or operation.")
     scope = args["scope"]
     page = {"query", "cursor", "limit"}
     allowed, required = {"scope"}, {"scope"}
@@ -47,29 +49,37 @@ def validate_inspect(args: dict) -> None:
         allowed |= {"section", "key"}
         required.add("key")
     elif scope != "overview":
-        raise ValueError("invalid_arguments: unsupported Bedolaga scope")
-    closed(args, allowed, required, "arguments")
+        raise ArgumentFailure("Unsupported Bedolaga scope. Choose overview, catalog, diagnostics, settings, resources or operation.")
+    try:
+        closed(args, allowed, required, "arguments")
+    except ArgumentFailure:
+        exact = "key" if scope == "settings" else "object_id" if scope == "resources" else None
+        conflicts = sorted(page & args.keys()) if exact in args else []
+        if conflicts and required.issubset(args):
+            raise ArgumentFailure(f"{exact} cannot be combined with {', '.join(conflicts)}. For one item remove list fields; for a list remove {exact}.") from None
+        raise
     for key in args.keys() - {"cursor", "limit"}:
         text(args[key], key)
     for key, minimum, maximum in (("cursor", 0, None), ("limit", 1, 100)):
         if key in args and (type(args[key]) is not int or args[key] < minimum or
                             (maximum is not None and args[key] > maximum)):
-            raise ValueError(f"invalid_arguments: {key} is outside its integer bounds")
+            bound = f"{minimum}..{maximum}" if maximum is not None else f">= {minimum}"
+            raise ArgumentFailure(f"{key} must be an integer {bound}, not a boolean. Correct this field.")
 
 
 def validate_apply(args: dict) -> None:
     closed(args, {"operation", "target", "params", "dry_run"}, {"operation", "target", "params"}, "arguments")
     operation = args["operation"]
     if not isinstance(operation, str) or operation not in TARGETS:
-        raise ValueError("invalid_arguments: unsupported Bedolaga operation")
+        raise ArgumentFailure("Unsupported Bedolaga operation. Inspect scope=operation with a supported operation from scope=catalog.")
     target = TARGETS[operation]
     closed(args["target"], target, target, "target")
     for key, value in args["target"].items():
         text(value, "target." + key)
     if not isinstance(args["params"], dict):
-        raise ValueError("invalid_arguments: params must be an object")
+        raise ArgumentFailure("params must be an object. Inspect the addressed operation for its fields.")
     if "dry_run" in args and type(args["dry_run"]) is not bool:
-        raise ValueError("invalid_arguments: dry_run must be a boolean")
+        raise ArgumentFailure("dry_run must be a boolean. Use true for planning or false for the authorized change.")
 
 
 def validate(name: str, args: dict) -> None:
@@ -78,4 +88,4 @@ def validate(name: str, args: dict) -> None:
     elif name == APPLY:
         validate_apply(args)
     else:
-        raise ValueError("invalid_arguments: unknown customization tool")
+        raise ArgumentFailure("Unknown customization tool. Use the negotiated satellite_customization_inspect or satellite_customization_apply.")

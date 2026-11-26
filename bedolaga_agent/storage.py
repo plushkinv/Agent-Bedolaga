@@ -7,6 +7,7 @@ import json
 import os
 import sqlite3
 import uuid
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,7 @@ import aiosqlite
 
 from bedolaga_agent.configuration import private_dir
 from bedolaga_agent.protocol import application_identity
+from bedolaga_agent.localization import normalize_language, text as tr
 
 MIGRATIONS = [(1, (
     "CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
@@ -25,6 +27,17 @@ MIGRATIONS = [(1, (
 
 class JournalConflict(RuntimeError):
     pass
+
+
+def read_installation_language(path: Path) -> str | None:
+    """Inspect without creating/migrating a DB; legacy initialized stores are RU."""
+    if not path.is_file():
+        return None
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as connection:
+        if not connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='settings'").fetchone():
+            return None
+        row = connection.execute("SELECT value FROM settings WHERE key='installation_language'").fetchone()
+        return normalize_language(json.loads(row[0]) if row else "ru")
 
 
 def read_update_pending(path: Path):
@@ -42,8 +55,10 @@ def read_update_pending(path: Path):
 
 
 class Store:
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, *, initial_language: str = "ru"):
         self.path = path
+        self.initial_language = initial_language
+        self.installation_language = "ru"
         self.lock = asyncio.Lock()
         self.db: aiosqlite.Connection | None = None
 
@@ -80,7 +95,7 @@ class Store:
                 cursor = await self.db.execute("PRAGMA user_version")
                 version = (await cursor.fetchone())[0]
                 if version > MIGRATIONS[-1][0]:
-                    raise ValueError("Agent database is newer than this code")
+                    raise ValueError(tr("storage.version_newer"))
                 for number, statements in MIGRATIONS:
                     if number > version:
                         for statement in statements:
@@ -89,6 +104,11 @@ class Store:
                 await self.db.execute("INSERT OR IGNORE INTO settings VALUES ('installation_id', ?)", (json.dumps(str(uuid.uuid4())),))
                 cursor = await self.db.execute("SELECT value FROM settings WHERE key='installation_id'")
                 application_identity(json.loads((await cursor.fetchone())[0]))
+                cursor = await self.db.execute("SELECT value FROM settings WHERE key='installation_language'")
+                saved = await cursor.fetchone()
+                chosen = normalize_language(json.loads(saved[0]) if saved else self.initial_language if version == 0 else "ru")
+                await self.db.execute("INSERT OR IGNORE INTO settings VALUES ('installation_language', ?)", (json.dumps(chosen),))
+                self.installation_language = chosen
                 await self.db.commit()
             except BaseException:
                 await self.db.rollback()

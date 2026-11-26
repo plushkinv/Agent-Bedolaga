@@ -10,11 +10,13 @@ from urllib.parse import quote
 import aiohttp
 
 from bedolaga_agent.connections import ConnectionFailure, Connections, validate_endpoint
+from bedolaga_agent.adapter_errors import api_guidance
 
 
 class AdapterFailure(Exception):
-    def __init__(self, code: str, *, uncertain: bool = False):
+    def __init__(self, code: str, *, uncertain: bool = False, guidance: str | None = None):
         self.code, self.uncertain = code, uncertain
+        self.guidance = guidance
         super().__init__(code)
 
 
@@ -68,7 +70,8 @@ class API:
                     code = {401: "auth_required", 403: "forbidden", 404: "not_found", 405: "unsupported",
                             409: "conflict", 422: "invalid_arguments", 400: "upstream_rejected"}.get(response.status, "upstream_unavailable")
                     # A server error can occur after its database commit.
-                    raise AdapterFailure(code, uncertain=mutation and response.status >= 500)
+                    raise AdapterFailure(code, uncertain=mutation and response.status >= 500,
+                                         guidance=api_guidance(code, response.status))
                 if response.status == 204:
                     return None
                 raw = bytearray()

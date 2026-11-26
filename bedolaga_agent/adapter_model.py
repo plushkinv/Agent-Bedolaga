@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import Awaitable, Callable
 
 from bedolaga_agent.protocol import failure, success
+from bedolaga_agent.adapter_errors import guidance
 
 
 def outcome(data: dict, *, runtime: bool = False) -> dict:
@@ -13,8 +14,23 @@ def outcome(data: dict, *, runtime: bool = False) -> dict:
     return success(text) if data.get("status") == "ok" else failure(text, runtime=runtime)
 
 
-def error(code: str, *, status: str = "error", **facts) -> dict:
-    return {"status": status, "error": {"code": code}, "changed": False, "persisted": False, **facts}
+def explain(data: dict, code: str, detail: str | None = None, *, phase: str | None = None) -> dict:
+    """Append guidance without reclassifying effects or changing journal facts."""
+    notes = [detail or guidance(code)]
+    if phase == "before_write":
+        notes.append("No managed settings or resources were written by this call.")
+    elif phase == "write":
+        notes.append("Inspect completed/remaining steps and actual state before another mutation; this error is not a rollback receipt.")
+    elif phase == "verify":
+        notes.append("A write was acknowledged before this verification failure. Check actual state; do not repeat the write to verify it.")
+    existing = data.setdefault("warnings", [])
+    existing.extend(note for note in notes if note not in existing)
+    return data
+
+
+def error(code: str, *, status: str = "error", detail: str | None = None, phase: str | None = None, **facts) -> dict:
+    return explain({"status": status, "error": {"code": code}, "changed": False, "persisted": False, **facts},
+                   code, detail, phase=phase)
 
 
 def subset(actual, expected) -> bool:

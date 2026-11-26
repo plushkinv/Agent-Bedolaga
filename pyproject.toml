@@ -16,7 +16,7 @@ bedolaga-agent = "bedolaga_agent.cli:main"
 include = ["bedolaga_agent*"]
 
 [tool.setuptools.package-data]
-bedolaga_agent = ["adapter_schemas.json"]
+bedolaga_agent = ["adapter_schemas.json", "locales/*/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

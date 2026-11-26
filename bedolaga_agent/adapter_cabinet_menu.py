@@ -100,11 +100,12 @@ def change(raw, values):
         layout.update(deepcopy(DEFAULT_ROWS))
     for identity, patch in values.get("rows", {}).items():
         if not re.fullmatch(r"row_[1-9][0-9]*", identity) or not isinstance(patch, dict) or patch.keys() - {"buttons", "max_per_row"}:
-            raise AdapterFailure("invalid_menu_row")
+            raise AdapterFailure("invalid_menu_row", guidance="values.rows keys must match row_[1-9][0-9]*; each patch may contain only buttons and max_per_row.")
         previous = layout.get(identity, {"id": identity, "buttons": [], "max_per_row": 1})
         row = {**previous, **patch}
-        if type(row.get("max_per_row")) is not int or row["max_per_row"] not in {1, 2, 3} or not isinstance(row.get("buttons"), list) or not 1 <= len(row["buttons"]) <= 8 or any(not isinstance(b, str) for b in row["buttons"]):
-            raise AdapterFailure("invalid_menu_row")
+        widths, button_limit = {1, 2, 3}, 8
+        if type(row.get("max_per_row")) is not int or row["max_per_row"] not in widths or not isinstance(row.get("buttons"), list) or not 1 <= len(row["buttons"]) <= button_limit or any(not isinstance(b, str) for b in row["buttons"]):
+            raise AdapterFailure("invalid_menu_row", guidance=f"A row needs 1..{button_limit} string button IDs and integer max_per_row in {sorted(widths)}. Inspect existing button IDs before correcting the row.")
         layout[identity] = row
     for identity, patch in values.get("buttons", {}).items():
         if not isinstance(patch, dict) or patch.keys() - {"style", "icon_custom_emoji_id", "enabled", "labels", "url", "open_in"}:
@@ -118,11 +119,13 @@ def change(raw, values):
         previous = mapping.get(identity, {"id": identity} if custom else {})
         updated = {**previous, **patch}
         if "labels" in patch:
-            if not isinstance(patch["labels"], dict) or any(k not in LOCALES or not isinstance(v, str) or len(v.strip()) > 100 for k, v in patch["labels"].items()):
-                raise AdapterFailure("invalid_menu_label")
+            label_limit = 100
+            if not isinstance(patch["labels"], dict) or any(k not in LOCALES or not isinstance(v, str) or len(v.strip()) > label_limit for k, v in patch["labels"].items()):
+                raise AdapterFailure("invalid_menu_label", guidance=f"labels must be an object with locale keys {', '.join(sorted(LOCALES))} and string values of at most {label_limit} characters after trimming. Preserve other locales.")
             updated["labels"] = {**previous.get("labels", {}), **{k: v.strip() for k, v in patch["labels"].items()}}
-        if updated.get("style", "primary") not in {"primary", "success", "danger", "default"} or type(updated.get("enabled", True)) is not bool or not isinstance(updated.get("icon_custom_emoji_id", ""), str):
-            raise AdapterFailure("invalid_menu_style")
+        styles_allowed = {"primary", "success", "danger", "default"}
+        if updated.get("style", "primary") not in styles_allowed or type(updated.get("enabled", True)) is not bool or not isinstance(updated.get("icon_custom_emoji_id", ""), str):
+            raise AdapterFailure("invalid_menu_style", guidance=f"Button style must be one of {', '.join(sorted(styles_allowed))}; enabled must be boolean and icon_custom_emoji_id a string.")
         if custom and (not isinstance(updated.get("url"), str) or not updated["url"].startswith(("http://", "https://", "tg://")) or updated.get("open_in", "external") not in {"external", "webapp"} or updated.get("open_in") == "webapp" and not updated["url"].startswith("https://")):
             raise AdapterFailure("invalid_menu_url")
         mapping[identity] = updated

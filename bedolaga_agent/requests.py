@@ -1,6 +1,8 @@
 """Hub-owned admission, durable accepted bindings and one poll owner per request."""
 from __future__ import annotations
 
+from bedolaga_agent.localization import text as tr
+
 import asyncio
 import logging
 import uuid
@@ -47,7 +49,7 @@ class Requests:
             guard = FileLock(self.config.state_dir / "admission.lock", shared=True, blocking=False)
             guard.__enter__()
         except OSError:
-            raise HubError("updating", "Идёт подготовка обновления агента.") from None
+            raise HubError("updating", tr('requests.submit.1')) from None
         try:
             return await self._submit(chat, card, mode, message, uploads)
         finally:
@@ -55,7 +57,7 @@ class Requests:
 
     async def _submit(self, chat: int, card: int, mode: str, message: str, uploads: list[Upload] | None = None) -> dict:
         if self.updating or await self.store.get("update_pending"):
-            raise HubError("updating", "Идёт обновление агента. Отправьте обращение после запуска.")
+            raise HubError("updating", tr('requests._submit.1'))
         self.submitting += 1
         reference = "request_key_" + uuid.uuid4().hex
         keep_key = False
@@ -97,7 +99,7 @@ class Requests:
                 return response
             request_id = response.get("request_id")
             if type(request_id) is not int or request_id <= 0:
-                raise HubError("malformed", "Hub не вернул корректный идентификатор принятого обращения.", ambiguous=True)
+                raise HubError("malformed", tr('requests._submit.2'), ambiguous=True)
             await self.store.admit(request_id, lane.topic, chat, card, pinned)
             await self.store.delete("uncertain:" + reference)
             keep_key = True
@@ -131,7 +133,7 @@ class Requests:
                 if event is None:
                     continue
                 if str(event.get("request_id")) != request_id or event.get("satellite_type") != pinned["satellite_type"]:
-                    raise HubError("incompatible", "Событие Hub не соответствует принятому обращению.")
+                    raise HubError("incompatible", tr('requests._poll.1'))
                 kind = event.get("event")
                 if kind == "final":
                     await self._final(request, event)
@@ -140,14 +142,14 @@ class Requests:
                     await self.render(request, event)
                     continue
                 if kind != "tool_call":
-                    raise HubError("malformed", "Hub вернул неизвестный тип события.")
+                    raise HubError("malformed", tr('requests._poll.2'))
                 latest = await client.request("GET", "latest", params={"request_id": request_id})
                 if latest and latest.get("event") == "final":
                     await self._final(request, latest)
                     return
                 call_id, name, args = event.get("tool_call_id"), event.get("tool"), event.get("args")
                 if not isinstance(call_id, str) or not call_id or not isinstance(name, str) or not isinstance(args, dict):
-                    raise HubError("malformed", "Некорректный вызов инструмента от Hub.")
+                    raise HubError("malformed", tr('requests._poll.3'))
                 target = pinned.get("target")
                 root = Path(target["root"]) if target and target.get("root") and Path(target["root"]).is_dir() else self.config.code_dir
                 outcome = await self.executors.execute(request_id, call_id, name, args,
@@ -182,12 +184,12 @@ class Requests:
             audit(logger, "poll_failed", level=logging.ERROR, exc=exc, request_id=request_id)
             request = await self.store.request(request_id)
             if request:
-                await self.render(request, {"event": "local_error", "content": "Ожидание остановлено из-за локальной ошибки. Состояние сохранено; используйте /status."})
+                await self.render(request, {"event": "local_error", "content": tr('requests._poll.4')})
 
     async def _final(self, request: dict, event: dict) -> None:
         self.validate_event(request, event)
         if not isinstance(event.get("content"), str):
-            raise HubError("malformed", "В финале Hub отсутствует HTML-ответ.")
+            raise HubError("malformed", tr('requests._final.1'))
         await self.store.update_request(request["id"], state="terminal", final=event)
         await self.render(request, event)
         await self.store.update_request(request["id"], delivered=1, final=None)
@@ -222,12 +224,12 @@ class Requests:
     @staticmethod
     def validate_event(request: dict, event: dict) -> None:
         if str(event.get("request_id")) != request["id"] or event.get("satellite_type") != request["binding"]["satellite_type"]:
-            raise HubError("incompatible", "Событие Hub не соответствует сохранённому обращению.")
+            raise HubError("incompatible", tr('requests.validate_event.1'))
 
     @staticmethod
     def validate_status(pinned: dict, status: dict | None) -> None:
         if status and status.get("satellite_type") != pinned["satellite_type"]:
-            raise HubError("incompatible", "Статус Hub не соответствует сохранённому типу сателлита.")
+            raise HubError("incompatible", tr('requests.validate_status.1'))
 
     async def reconcile_uncertain(self, chat: int, *, cancel: bool = False) -> list[dict]:
         results = []

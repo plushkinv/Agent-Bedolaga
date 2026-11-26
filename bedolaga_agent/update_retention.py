@@ -1,6 +1,8 @@
 """Rotate only agent update artifacts, under the updater's cross-process lock."""
 from __future__ import annotations
 
+from bedolaga_agent.localization import text as tr
+
 import json
 import logging
 import os
@@ -27,7 +29,7 @@ DATABASE_FILES = tuple(name + suffix for name in ("store-before.sqlite3", "store
 
 def backup_count(value) -> int:
     if isinstance(value, bool) or not re.fullmatch(r"[1-9][0-9]*", str(value)):
-        raise ValueError("Число сохраняемых копий обновления должно быть целым и не меньше 1.")
+        raise ValueError(tr('update_retention.backup_count.1'))
     return int(value)
 
 

@@ -16,6 +16,8 @@ from bedolaga_agent import adapter_resources as resources
 from bedolaga_agent.adapter_api import AdapterFailure, segment
 from bedolaga_agent.adapter_model import Plan, Step
 from bedolaga_agent.adapter_validation import SCHEMAS, fields, validate_schema
+from bedolaga_agent.tool_diagnostics import values_shape
+from bedolaga_agent.adapter_errors import guidance
 
 EMAIL = "/cabinet/admin/email-templates"
 SPECIAL = {
@@ -76,14 +78,15 @@ async def menu_state(api):
             data = await api.json("/settings/" + key)
             observed[key] = data.get("current")
         except AdapterFailure as exc:
-            observed[key] = {"state": exc.code}
+            observed[key] = {"state": exc.code, "warnings": [exc.guidance or guidance(exc.code)]}
     active = "unknown"
     if observed["MENU_LAYOUT_ENABLED"] is True:
         active = "telegram_menu_buttons"
     elif observed["MENU_LAYOUT_ENABLED"] is False:
         active = "cabinet_bot_menu" if observed["MAIN_MENU_MODE"] == "cabinet" else "legacy_buttons" if isinstance(observed["MAIN_MENU_MODE"], str) else "unknown"
     return {"section": "telegram_menu", "active_mechanism": active, "observed": observed,
-            "surface": "Telegram keyboard, not Cabinet web navigation", "automatic_switch": False}
+            "surface": "Telegram keyboard, not Cabinet web navigation", "automatic_switch": False,
+            "warnings": ["active_mechanism is inferred from available responding-process settings, not a rendered-keyboard check."]}
 
 
 async def diagnostics(api, section):
@@ -100,13 +103,13 @@ async def diagnostics(api, section):
             result.append({"section": "payments", "methods": [{k: i.get(k) for k in ("method_id", "is_enabled", "is_provider_configured")} for i in methods],
                 "webhook_and_payment_behavior": "not_tested"})
         except AdapterFailure as exc:
-            result.append({"section": "payments", "state": exc.code})
+            result.append({"section": "payments", "state": exc.code, "warnings": [exc.guidance or guidance(exc.code)]})
     if section and section.partition(":")[0] in resources.PROFILES:
         try:
             items = await resources.listing(api, section)
             result.append({"section": section, "state": "observed", "count": len(items), "permission": "read only; write authorized per operation upstream"})
         except AdapterFailure as exc:
-            result.append({"section": section, "state": exc.code})
+            result.append({"section": section, "state": exc.code, "warnings": [exc.guidance or guidance(exc.code)]})
     return result or [{"section": section, "state": "use_addressed_inspection"}]
 
 
@@ -169,7 +172,7 @@ async def inspect(owner, api, args):
 
 def values(params):
     if set(params) != {"values"} or not isinstance(params["values"], dict):
-        raise AdapterFailure("invalid_arguments")
+        raise AdapterFailure("invalid_arguments", guidance=values_shape(params))
     return deepcopy(params["values"])
 
 
@@ -203,7 +206,7 @@ async def plan(owner, api, args):
         return await menu_plan(api, op, target, params)
     if section == "trial_tariffs":
         if set(params) != {"enabled"} or type(params["enabled"]) is not bool:
-            raise AdapterFailure("invalid_arguments")
+            raise AdapterFailure("invalid_arguments", guidance="Trial enablement requires only params.enabled as a boolean. Keep the tariff object_id in target.")
         async def read():
             return {i["object_id"]: i["is_trial_available"] for i in await resources.listing(api, "tariffs")}
         before = await read()
@@ -218,7 +221,7 @@ async def plan(owner, api, args):
     if section in {"payment_order", "tariff_order"}:
         data = values(params)
         if object_id != "current" or set(data) != {"ordered_ids"}:
-            raise AdapterFailure("invalid_arguments")
+            raise AdapterFailure("invalid_arguments", guidance="Order changes require target.object_id=current and only params.values.ordered_ids. Use existing string IDs from inspection.")
         resource = "payment_methods" if section == "payment_order" else "tariffs"
         async def read():
             return [i["object_id"] for i in await resources.listing(api, resource)]
@@ -239,15 +242,16 @@ async def menu_plan(api, op, target, params):
     menu = await api.json("/menu-layout")
     active = await menu_state(api)
     notes = ["Active Telegram mechanism: " + active["active_mechanism"] + "; this operation does not change it.",
+             *active["warnings"],
              "Read-back is menu configuration, not a rendered Telegram keyboard."]
     create, delete = op == "resource.create", op == "resource.delete"
     if op == "resource.set_enabled":
         if set(params) != {"enabled"} or type(params["enabled"]) is not bool:
-            raise AdapterFailure("invalid_arguments")
+            raise AdapterFailure("invalid_arguments", guidance="Button enablement requires only params.enabled as a boolean. Keep the button address in target.")
         data = {"enabled": params["enabled"]}
     elif delete:
         if params:
-            raise AdapterFailure("invalid_arguments")
+            raise AdapterFailure("invalid_arguments", guidance="Menu deletion requires an empty params object. Keep the addressed row/button in target.")
         data = {}
     else:
         data = values(params)
@@ -275,7 +279,7 @@ async def menu_plan(api, op, target, params):
         method = "POST" if create else "DELETE" if delete else "PATCH"
     elif section == "telegram_menu_order":
         if identity != "current" or set(data) != {"ordered_ids"}:
-            raise AdapterFailure("invalid_arguments")
+            raise AdapterFailure("invalid_arguments", guidance="Menu row ordering requires target.object_id=current and only params.values.ordered_ids, using existing row IDs.")
         before = [r["id"] for r in menu["rows"]]
         after = ordered_ids(data["ordered_ids"], before)
         data = {"ordered_ids": after}
@@ -298,7 +302,7 @@ async def menu_plan(api, op, target, params):
             path, method = "/menu-layout/rows/" + segment(identity), "DELETE"
         else:
             if set(data) != {"ordered_button_ids"}:
-                raise AdapterFailure("invalid_arguments")
+                raise AdapterFailure("invalid_arguments", guidance="A row patch requires only params.values.ordered_button_ids. Read the addressed row and supply its existing button IDs.")
             ordered = ordered_ids(data["ordered_button_ids"], current["buttons"])
             before, after = {"buttons": current["buttons"]}, {"buttons": ordered}
             data = {"ordered_button_ids": ordered}
@@ -322,7 +326,7 @@ async def email_plan(api, op, target, params):
     current = await api.json(path, auth="cabinet")
     if section == "email_types":
         if set(params) != {"enabled"} or type(params["enabled"]) is not bool:
-            raise AdapterFailure("invalid_arguments")
+            raise AdapterFailure("invalid_arguments", guidance="Email type enablement requires only params.enabled as a boolean. Keep the observed type address in target.")
         if not params["enabled"] and current.get("can_disable") is False:
             raise AdapterFailure("email_type_cannot_be_disabled")
         before, after = {"enabled": current["enabled"]}, params.copy()
@@ -336,7 +340,7 @@ async def email_plan(api, op, target, params):
         before = {k: previous[k] for k in ("subject", "body_html", "is_default")}
         if op == "resource.delete":
             if params:
-                raise AdapterFailure("invalid_arguments")
+                raise AdapterFailure("invalid_arguments", guidance="Template reset by resource.delete requires an empty params object. Keep the template type and language in target.")
             after = {"subject": previous["default_subject"], "body_html": previous["default_body_html"], "is_default": True}
             method, body = "DELETE", None
         else:

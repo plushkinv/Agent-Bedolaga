@@ -8,6 +8,7 @@ from bedolaga_agent.adapter_api import API, AdapterFailure, segment
 from bedolaga_agent.adapter_model import Plan, Step, subset
 from bedolaga_agent.adapter_profiles import LANGUAGE_SECTIONS, PROFILES, Profile
 from bedolaga_agent.adapter_validation import SCHEMAS, fields
+from bedolaga_agent.tool_diagnostics import values_shape
 
 
 def profile(section: str) -> tuple[str, str | None, Profile]:
@@ -83,22 +84,24 @@ def normalize(name: str, values: dict, current: dict) -> dict:
                 values[key] = values[key].strip()
                 if not values[key] and name != "branding":
                     raise AdapterFailure("empty_text")
-    if name == "branding" and len(values.get("name", "")) > 50:
-        raise AdapterFailure("invalid_branding_name")
+    branding_limit = 50
+    if name == "branding" and len(values.get("name", "")) > branding_limit:
+        raise AdapterFailure("invalid_branding_name", guidance=f"values.name must contain at most {branding_limit} characters after trimming.")
     if name == "campaigns":
         required_positive = {"balance": ("balance_bonus_kopeks",), "subscription": ("subscription_duration_days",),
                              "tariff": ("tariff_id", "tariff_duration_days")}.get(values.get("bonus_type"), ())
         for key in required_positive:
             if key in values and values[key] is not None and values[key] <= 0:
-                raise AdapterFailure("invalid_campaign_bonus")
+                raise AdapterFailure("invalid_campaign_bonus", guidance=f"values.{key} must be positive for the selected bonus_type. Correct this field without changing the requested bonus type.")
     if name == "theme_colors" and any(v is not None and not re.fullmatch(r"#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?", v) for v in values.values()):
         raise AdapterFailure("invalid_color")
     if name == "themes" and not any({**current, **values}.get(k) for k in ("dark", "light")):
         raise AdapterFailure("one_theme_required")
     if name == "animation_config" and values.get("settings") is not None:
         obj = values["settings"]
-        if len(obj) > 20 or any(len(k) > 50 or isinstance(v, (dict, list)) or isinstance(v, str) and len(v) > 200 for k, v in obj.items()):
-            raise AdapterFailure("invalid_animation_settings")
+        max_items, max_key, max_text = 20, 50, 200
+        if len(obj) > max_items or any(len(k) > max_key or isinstance(v, (dict, list)) or isinstance(v, str) and len(v) > max_text for k, v in obj.items()):
+            raise AdapterFailure("invalid_animation_settings", guidance=f"values.settings allows at most {max_items} scalar entries, keys of at most {max_key} characters and text values of at most {max_text} characters. Nested objects/lists are not allowed.")
     if name == "legacy_buttons" and "action_value" in values and not values["action_value"].startswith(("https://", "http://")):
         raise AdapterFailure("invalid_button_url")
     if name == "channels":
@@ -123,12 +126,14 @@ def normalize(name: str, values: dict, current: dict) -> dict:
             values["period_prices"] = sorted(({k: p[k] for k in ("days", "price_kopeks")} for p in prices), key=lambda p: p["days"])
         if values.get("promo_group_ids") is not None:
             values["promo_group_ids"] = sorted(set(values["promo_group_ids"]))
-        if values.get("traffic_reset_mode") not in {None, "DAY", "WEEK", "MONTH", "MONTH_ROLLING", "NO_RESET"}:
-            raise AdapterFailure("invalid_traffic_reset_mode")
+        modes = {None, "DAY", "WEEK", "MONTH", "MONTH_ROLLING", "NO_RESET"}
+        if values.get("traffic_reset_mode") not in modes:
+            raise AdapterFailure("invalid_traffic_reset_mode", guidance="values.traffic_reset_mode must use a supported enum value: " + ", ".join(sorted(m for m in modes if m is not None)) + ", or null.")
         if "panel_tag" in values and values["panel_tag"]:
             values["panel_tag"] = values["panel_tag"].strip().upper()
-            if not re.fullmatch(r"[A-Z0-9_]{1,16}", values["panel_tag"]):
-                raise AdapterFailure("invalid_panel_tag")
+            pattern = r"[A-Z0-9_]{1,16}"
+            if not re.fullmatch(pattern, values["panel_tag"]):
+                raise AdapterFailure("invalid_panel_tag", guidance=f"values.panel_tag must match {pattern} after trimming and uppercasing. Use a supported tag.")
         if "lava_product_id" in values and values["lava_product_id"] is not None:
             values["lava_product_id"] = values["lava_product_id"].strip() or None
         if values.get("highlight_period_days") == 0:
@@ -138,12 +143,14 @@ def normalize(name: str, values: dict, current: dict) -> dict:
             if isinstance(values.get(key), str):
                 # Empty string resets upstream; null alone means unchanged.
                 values[key] = values[key].strip()
-        if values.get("sub_options") is not None and (len(values["sub_options"]) > 20 or any(len(k) > 50 for k in values["sub_options"])):
-            raise AdapterFailure("invalid_sub_options")
+        max_options, max_option_key = 20, 50
+        if values.get("sub_options") is not None and (len(values["sub_options"]) > max_options or any(len(k) > max_option_key for k in values["sub_options"])):
+            raise AdapterFailure("invalid_sub_options", guidance=f"values.sub_options allows at most {max_options} entries with keys of at most {max_option_key} characters.")
         if values.get("quick_amounts") is not None:
             amounts = values["quick_amounts"]
-            if len(set(amounts)) > 10 or any(type(v) is not int or not 0 < v <= 100_000_000 for v in amounts):
-                raise AdapterFailure("invalid_quick_amounts")
+            max_amounts, max_kopeks = 10, 100_000_000
+            if len(set(amounts)) > max_amounts or any(type(v) is not int or not 0 < v <= max_kopeks for v in amounts):
+                raise AdapterFailure("invalid_quick_amounts", guidance=f"values.quick_amounts allows at most {max_amounts} distinct integer amounts in kopeks, each > 0 and <= {max_kopeks}. Booleans are not amounts.")
             values["quick_amounts"] = sorted(set(amounts))
     return values
 
@@ -159,7 +166,7 @@ async def plan(api: API, operation: str, target: dict, params: dict) -> Plan:
     current = {} if create else await read(api, section, object_id)
     if delete:
         if params:
-            raise AdapterFailure("invalid_arguments")
+            raise AdapterFailure("invalid_arguments", guidance="resource.delete requires an empty params object. Keep section/object_id in target.")
         values = {}
     elif operation == "resource.set_enabled":
         if set(params) != {"enabled"} or type(params["enabled"]) is not bool or not p.enabled:
@@ -167,7 +174,7 @@ async def plan(api: API, operation: str, target: dict, params: dict) -> Plan:
         values = {p.enabled: params["enabled"]}
     else:
         if set(params) != {"values"} or not isinstance(params["values"], dict):
-            raise AdapterFailure("invalid_arguments")
+            raise AdapterFailure("invalid_arguments", guidance=values_shape(params))
         values = fields(schema, params["values"], partial=not create)
     values = normalize(name, values, current)
     if not create and not delete:

@@ -1,6 +1,8 @@
 """Local configuration and atomic private-file persistence outside release data."""
 from __future__ import annotations
 
+from bedolaga_agent.localization import text as tr, normalize_language, set_language
+
 import json
 import os
 import tempfile
@@ -20,7 +22,7 @@ def check_time(value: str) -> str:
     try:
         return datetime.datetime.strptime(value, "%H:%M").strftime("%H:%M")
     except (TypeError, ValueError):
-        raise ValueError("Время проверки должно иметь формат ЧЧ:ММ.") from None
+        raise ValueError(tr('configuration.check_time.1')) from None
 
 
 def config_source(path: Path) -> Path:
@@ -64,6 +66,7 @@ class Config(BaseModel):
     """Saved installation values override defaults; no automatic rewrite."""
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
     admin_ids: list[int] = Field(default_factory=list)
+    installation_language: str = "ru"
     bot_token: SecretStr | None = Field(default=None, repr=False)
     telegram_api_url: str | list[str] = DEFAULT_TELEGRAM_API
     github_repo_url: str = PUBLIC_REPOSITORY
@@ -84,11 +87,16 @@ class Config(BaseModel):
     update_notifications: bool = True
     update_check_time: str = "12:00"
 
+    @field_validator("installation_language")
+    @classmethod
+    def validate_language(cls, value: str) -> str:
+        return normalize_language(value)
+
     @field_validator("admin_ids")
     @classmethod
     def validate_admins(cls, value: list[int]) -> list[int]:
         if any(x <= 0 for x in value) or len(value) != len(set(value)):
-            raise ValueError("Administrator IDs must be positive and unique")
+            raise ValueError(tr("configuration.admin_ids"))
         return value
 
     @field_validator("update_check_time")
@@ -102,13 +110,13 @@ class Config(BaseModel):
         from urllib.parse import urlsplit
         urls = [value] if isinstance(value, str) else value
         if not urls:
-            raise ValueError("TELEGRAM_API_URL: нужен хотя бы один адрес")
+            raise ValueError(tr('configuration.validate_telegram_api.1'))
         normalized = []
         for item in urls:
             item = item.strip().rstrip("/")
             parsed = urlsplit(item)
             if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
-                raise ValueError("TELEGRAM_API_URL: ожидается базовый HTTP(S) URL без реквизитов и query")
+                raise ValueError(tr('configuration.validate_telegram_api.2'))
             normalized.append(item)
         return normalized[0] if isinstance(value, str) else normalized
 
@@ -124,7 +132,7 @@ class Config(BaseModel):
         if (parsed.scheme not in {"https", "ssh"} or not parsed.hostname or not parsed.path.strip("/")
                 or parsed.password or parsed.query or parsed.fragment
                 or (parsed.scheme == "https" and parsed.username)):
-            raise ValueError("GITHUB_REPO_URL: нужен HTTPS или SSH адрес репозитория без пароля")
+            raise ValueError(tr('configuration.validate_repository.1'))
         return value
 
     def telegram_token(self) -> str:
@@ -144,19 +152,25 @@ class Config(BaseModel):
     @classmethod
     def load(cls, path: Path = DEFAULT_CONFIG) -> Config:
         path = config_source(path)
-        if path.suffix != ".py":
-            return cls.model_validate_json(path.read_bytes())
-        from bedolaga_agent.config_python import read
-        namespace = read(path)
-        if "BOT_TOKEN" not in namespace:
-            raise ValueError("В config.py требуется BOT_TOKEN; задайте его через configure.")
-        values = {name: namespace[name.upper()] for name in cls.model_fields
-                  if name not in DATABASE_SETTINGS and name.upper() in namespace}
-        # Import only absent DB defaults later; never override existing DB settings.
-        legacy = path.with_name("agent.json")
-        if legacy.exists():
-            old = json.loads(legacy.read_bytes())
-            values.update({name: old[name] for name in DATABASE_SETTINGS if name in old})
+        if path.suffix == ".py":
+            from bedolaga_agent.config_python import read
+            namespace = read(path)
+            values = {name: namespace[name.upper()] for name in cls.model_fields
+                      if name not in DATABASE_SETTINGS and name.upper() in namespace}
+            # Import only absent DB defaults later; never override existing DB settings.
+            legacy = path.with_name("agent.json")
+            if legacy.exists():
+                old = json.loads(legacy.read_bytes())
+                values.update({name: old[name] for name in DATABASE_SETTINGS if name in old})
+        else:
+            values = json.loads(path.read_bytes())
+        from bedolaga_agent.storage import read_installation_language
+        state = Path(values.get("state_dir", cls.model_fields["state_dir"].default))
+        saved = read_installation_language(state / "agent.sqlite3")
+        values["installation_language"] = saved if saved is not None else values.get("installation_language", "ru")
+        set_language(values["installation_language"])
+        if path.suffix == ".py" and "BOT_TOKEN" not in namespace:
+            raise ValueError(tr('configuration.load.1'))
         return cls.model_validate(values)
 
     def save(self, path: Path = DEFAULT_CONFIG) -> None:
@@ -171,7 +185,7 @@ class Config(BaseModel):
             values = self.model_dump(mode="json", exclude=DATABASE_SETTINGS | {"bot_token"})
             defaults = Config().model_dump(mode="json")
             values = {name.upper(): value for name, value in values.items()
-                      if name.upper() in existing or value != defaults[name] or name in {"admin_ids", "telegram_api_url", "github_repo_url", "upload_retention_days", "probe_timeout", "output_bytes"}}
+                      if name.upper() in existing or value != defaults[name] or name in {"admin_ids", "installation_language", "telegram_api_url", "github_repo_url", "upload_retention_days", "probe_timeout", "output_bytes"}}
             values["BOT_TOKEN"] = self.telegram_token()
             changes = {key: value for key, value in values.items() if key not in existing or existing[key] != value}
             atomic_write(path, patch(source, changes).encode("utf-8"))

@@ -1,6 +1,8 @@
 """Trusted local Python configuration and surgical assignment updates."""
 from __future__ import annotations
 
+from bedolaga_agent.localization import text as tr
+
 import ast
 import runpy
 from pathlib import Path
@@ -11,8 +13,8 @@ def read(path: Path) -> dict:
         return runpy.run_path(str(path))
     except Exception as exc:
         line = getattr(exc, "lineno", None)
-        suffix = f", строка {line}" if isinstance(line, int) else ""
-        raise ValueError(f"Не удалось прочитать config.py ({type(exc).__name__}{suffix}).") from None
+        suffix = tr('config_python.read.1', line=line) if isinstance(line, int) else ""
+        raise ValueError(tr('config_python.read.2', value_0=type(exc).__name__, suffix=suffix)) from None
 
 
 def patch(source: str, values: dict) -> str:
@@ -20,7 +22,7 @@ def patch(source: str, values: dict) -> str:
     try:
         tree = ast.parse(source)
     except SyntaxError as exc:
-        raise ValueError(f"Ошибка синтаксиса config.py, строка {exc.lineno}.") from None
+        raise ValueError(tr('config_python.patch.1', value_0=exc.lineno)) from None
     raw = source.encode("utf-8")
     lines = raw.splitlines(keepends=True)
     offsets, offset = [], 0

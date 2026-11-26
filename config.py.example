@@ -2,6 +2,9 @@
 BOT_TOKEN = ""
 ADMIN_IDS = [123456789]
 
+# Initial language only (ru/en). The saved installation language wins thereafter.
+INSTALLATION_LANGUAGE = "ru"
+
 # A Bot API base URL, or an ordered list of mirrors. No implicit fallback is added.
 TELEGRAM_API_URL = "https://api.telegram.org"
 # TELEGRAM_API_URL = ["https://telegram-proxy.example.com", "https://api.telegram.org"]
